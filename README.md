@@ -1,31 +1,48 @@
-# Water Buddy 💧
+# Water Buddy
 
-A customizable, animated desktop hydration companion ("Dripsy") that floats on your desktop, reminds you to drink water on a smart schedule, and supports **Custom AI-Generated Avatars**!
+A customizable, animated desktop hydration companion ("Dripsy") that floats on your desktop, reminds you to drink water on a smart schedule, and supports Custom AI-Generated Avatars.
 
----
-
-## ✨ Features
-
-- **🎨 Two Display Modes**:
-  - **Slide-in Overlay (Default)**: Keeps your screen clean while you work. When a reminder is due, your buddy slides smoothly onto the screen, delivers a reminder popup, celebrates when you drink, and slides back out.
-  - **Always-on-Top Desktop Pet**: Stays permanently visible on your screen like a Shimeji companion. When you snooze a reminder, your pet actually takes a nap (`sleepy` animation) on your desktop until the next timer finishes!
-- **🤖 Custom AI Sprites Engine**: Switch from default vector graphics to your own custom animated GIFs or sprite sequences! Bring any AI-generated character to life with dedicated animations for entrance (`in`), exit (`out`), drinking (`happy`), snoozing (`sleepy`), idle, and reminding.
-- **⏱️ Live System Tray Countdown**: Never guess if your snooze timer is running! Right-click or hover over the Water Buddy icon in your Windows taskbar to see a real-time countdown tracker (e.g., `⏱ Next Reminder: in 14m 20s (at 3:45 PM)`).
-- **🔥 Daily Goals & Streak Tracking**: Track daily glass goals (default 8 glasses). Each successful day builds your consecutive streak badge (stored locally).
-- **🌙 Smart Scheduling**:
-  - **Quiet Hours**: No notifications overnight (default 23:00–07:00), fully customizable.
-  - **Auto-Snooze**: Unanswered popups automatically snooze after 2 minutes so they don't block your screen.
-  - **Pause Today**: One-click silence from the system tray for when you're in a presentation or meeting.
-- **🚀 Zero-Configuration Startup**: Option to launch silently with Windows boot via user registry (no admin rights required).
-- **🔒 100% Offline & Private**: Built with Python and Tkinter/Pillow. No external data tracking or cloud dependencies.
+<p align="center">
+  <img src="assets/screenshots/mascot_standing.png" width="120" alt="Standing Mascot" />
+  <img src="assets/screenshots/mascot_drinking.png" width="120" alt="Drinking Mascot" />
+  <img src="assets/screenshots/mascot_sitting.png" width="120" alt="Sitting Mascot" />
+</p>
 
 ---
 
-## 🛠️ Installation & Setup
+## Overview
+
+Water Buddy sits unobtrusively on your desktop or slides in from the screen edge when it is time to hydrate. With built-in tracking, customizable reminder intervals, and a live countdown tracker in your system tray, staying hydrated while coding or working has never been easier.
+
+<p align="center">
+  <img src="assets/screenshots/reminder_popup.png" width="400" alt="Reminder Popup" />
+  <img src="assets/screenshots/settings_window.png" width="300" alt="Settings Window" />
+</p>
+
+---
+
+## Features
+
+- **Two Display Modes**:
+  - **Slide-in Overlay (Default)**: Keeps your screen clean while working. When a reminder is due, your buddy slides smoothly onto the screen, delivers a popup alert, celebrates when you log a drink, and slides back out.
+  - **Always-on-Top Desktop Pet**: Stays permanently visible on your screen like a Shimeji companion. When snoozed, the pet dozes off (`sleepy` animation) on your desktop until the next reminder fires.
+- **Custom AI Sprites Engine**: Switch from default vector graphics to your own custom animated GIFs or sprite sheets. Bring any character to life with dedicated animations for entrance, exit, drinking, snoozing, idling, and reminding.
+- **Live System Tray Countdown**: Check the exact time remaining until your next reminder by hovering over or right-clicking the Water Buddy icon in your Windows taskbar (e.g., `Next Reminder: in 14m 20s (at 3:45 PM)`).
+- **Daily Goals & Streak Tracking**: Track daily hydration targets (default 8 glasses). Each successful day builds your consecutive streak badge.
+- **Smart Scheduling**:
+  - **Quiet Hours**: Mute reminders overnight (default 23:00–07:00), fully configurable.
+  - **Auto-Snooze**: Unanswered popups automatically snooze after 2 minutes so they do not block your screen.
+  - **Pause Today**: One-click silence from the system tray when you are in meetings or presentations.
+- **Zero-Configuration Startup**: Optional silent auto-launch with Windows boot via user registry (no administrator rights required).
+- **100% Offline & Private**: Built entirely with Python, Tkinter, and Pillow. No external telemetry or cloud dependencies.
+
+---
+
+## Installation & Setup
 
 ### Requirements
-- **Windows 10/11** (recommended for true transparent canvas keying via `-transparentcolor`).
-- **Python 3.10+**
+- Windows 10 or 11 (required for transparent canvas keying via `-transparentcolor`).
+- Python 3.10+
 
 ### Quick Start
 1. Clone the repository:
@@ -37,7 +54,7 @@ A customizable, animated desktop hydration companion ("Dripsy") that floats on y
    ```bash
    pip install -r requirements.txt
    ```
-3. Run the app:
+3. Run the application:
    ```bash
    python main.py
    ```
@@ -51,30 +68,30 @@ pythonw main.py
 
 ---
 
-## 🎮 Custom AI Sprites Mode
+## Custom AI Sprites Mode
 
-Want to replace the default vector droplet with your own anime mascot, 3D robot, or pet? Water Buddy includes a dedicated custom asset loader!
+Replace the default vector droplet with your own anime mascot, 3D robot, or custom pet using our built-in custom asset loader.
 
-1. Check out our step-by-step AI prompt engineering guide in **[`assets/custom/AI_PROMPTS_GUIDE.md`](assets/custom/AI_PROMPTS_GUIDE.md)** for Midjourney, DALL-E 3, Luma Dream Machine, and Kling AI.
-2. Place your animated GIFs or sequence frames into the appropriate folders inside `assets/custom/`:
+1. Read our step-by-step AI prompt engineering guide in **[`assets/custom/AI_PROMPTS_GUIDE.md`](assets/custom/AI_PROMPTS_GUIDE.md)** for generating sprites with Midjourney, DALL-E 3, Luma Dream Machine, or Kling AI.
+2. Place your animated GIFs or image sequences into the appropriate directories inside `assets/custom/`:
    ```
    assets/custom/
-     ├── in/        # Slides onto screen
-     ├── out/       # Slides off screen
+     ├── in/        # Entrance animation
+     ├── out/       # Exit animation
      ├── idle/      # Floating / blinking loop
      ├── happy/     # Drinking celebration (+1 / +2 glasses)
      ├── sleepy/    # Snoozed / sleeping animation
      └── reminder/  # Hydration alert loop
    ```
-3. **Automated Optimization**: Need to resize heavy GIFs or clean up transparent backgrounds? Run our bundled optimizer utility:
+3. **Automated Optimization**: Run our bundled optimizer utility to resize heavy GIFs or clean up transparent backgrounds:
    ```bash
    python assets/custom/optimize_sprites.py
    ```
-4. Open **Settings** from the tray icon or right-click menu, select **Custom AI Sprites**, and click **Save**!
+4. Open **Settings** from the tray icon or right-click menu, select **Custom AI Sprites**, and click **Save**.
 
 ---
 
-## 📁 Project Architecture
+## Project Architecture
 
 ```
 WaterBuddy/
@@ -93,12 +110,14 @@ WaterBuddy/
   │           ├── config.py       # Config JSON file management
   │           ├── data.py         # Daily drink stats & streak calculator
   │           └── startup.py      # Windows Run registry integration
-  └── assets/custom/              # Sample AI sprites & optimization tools
+  └── assets/
+        ├── custom/               # Sample AI sprites & optimization tools
+        └── screenshots/          # Documentation images
 ```
 
 ---
 
-## 🧪 Running Tests
+## Running Tests
 Water Buddy includes unit test coverage for hydration stat logging, streak calculations, and configuration file I/O:
 ```bash
 python -m unittest discover -s tests
@@ -106,5 +125,5 @@ python -m unittest discover -s tests
 
 ---
 
-## 📄 License
+## License
 This project is licensed under the MIT License - see the [`LICENSE`](LICENSE) file for details.
