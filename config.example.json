@@ -1,0 +1,18 @@
+{
+  "interval_minutes": 45,
+  "snooze_minutes": 10,
+  "daily_goal_glasses": 8,
+  "sound_enabled": true,
+  "start_with_windows": true,
+  "quiet_hours_enabled": true,
+  "quiet_hours_start": "23:00",
+  "quiet_hours_end": "07:00",
+  "character_scale": 1.0,
+  "character_x": null,
+  "character_y": null,
+  "character_color": "#5DC2E8",
+  "overlay_mode": "slide_in_overlay",
+  "character_source": "default",
+  "custom_sprites_path": "assets/custom",
+  "slide_speed": 15
+}
