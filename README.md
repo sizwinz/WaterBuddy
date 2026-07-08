@@ -58,7 +58,17 @@ Water Buddy sits unobtrusively on your desktop or slides in from the screen edge
    ```bash
    python main.py
    ```
-   *(Note: The first run automatically generates `config.json` and `stats.json` in the root directory to store your personal settings and drink history).*
+   *(Note: The first run automatically creates your configurations and stats files in your user data directory).*
+
+### User Data Location
+
+Water Buddy stores personal settings and hydration stats in your Windows user profile:
+
+- Settings: `%APPDATA%/WaterBuddy/config.json`
+- Stats: `%APPDATA%/WaterBuddy/stats.json`
+- Logs: `%LOCALAPPDATA%/WaterBuddy/logs/waterbuddy.log`
+
+If older root-level `config.json` or `stats.json` files exist from development builds, Water Buddy copies them into the app-data folder on first launch and leaves the originals untouched.
 
 ### Running Silently in Background
 To run Water Buddy without keeping a terminal console window open, use `pythonw`:
@@ -118,10 +128,14 @@ WaterBuddy/
 ---
 
 ## Running Tests
-Water Buddy includes unit test coverage for hydration stat logging, streak calculations, and configuration file I/O:
+
+Water Buddy includes unit coverage for storage migration, safe JSON writes, stats, reminders, startup command construction, and sprite fallback behavior:
+
 ```bash
-python -m unittest discover -s tests
+python -m unittest discover -s tests -v
 ```
+
+The tests use temporary directories for config and stats. They do not mutate your real Water Buddy data.
 
 ---
 

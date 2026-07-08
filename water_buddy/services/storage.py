@@ -28,18 +28,22 @@ class JsonStore:
             return LoadResult(dict(default), "default")
         try:
             return LoadResult(self._read_json(self.path), "primary")
-        except (json.JSONDecodeError, OSError) as exc:
+        except (json.JSONDecodeError, ValueError, OSError) as exc:
             if self.backup_path.exists():
                 try:
                     return LoadResult(self._read_json(self.backup_path), "backup", recovered=True, error=str(exc))
-                except (json.JSONDecodeError, OSError):
+                except (json.JSONDecodeError, ValueError, OSError):
                     pass
             return LoadResult(dict(default), "default", recovered=True, error=str(exc))
 
     def save(self, data: dict[str, Any]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         if self.path.exists():
-            shutil.copy2(self.path, self.backup_path)
+            try:
+                self._read_json(self.path)
+                shutil.copy2(self.path, self.backup_path)
+            except (json.JSONDecodeError, ValueError, OSError):
+                pass
         fd, temp_name = tempfile.mkstemp(prefix=f".{self.path.name}.", suffix=".tmp", dir=self.path.parent)
         temp_path = Path(temp_name)
         try:
@@ -55,7 +59,9 @@ class JsonStore:
     def _read_json(path: Path) -> dict[str, Any]:
         with path.open("r", encoding="utf-8") as f:
             data = json.load(f)
-        return data if isinstance(data, dict) else {}
+        if not isinstance(data, dict):
+            raise ValueError("Root element is not a JSON object")
+        return data
 
 
 def copy_if_missing(source: Path, target: Path) -> bool:
