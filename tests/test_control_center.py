@@ -1,0 +1,69 @@
+import sys
+import unittest
+from unittest import mock
+
+try:
+    from PySide6.QtWidgets import QApplication
+    from water_buddy.ui.control_center import ControlCenterWindow
+    PYSIDE_AVAILABLE = True
+except ImportError:
+    PYSIDE_AVAILABLE = False
+
+
+class TestControlCenterUI(unittest.TestCase):
+    @unittest.skipUnless(PYSIDE_AVAILABLE, "PySide6 not installed")
+    def test_window_initialization(self):
+        # We need a QApplication instance to create widgets
+        app = QApplication.instance() or QApplication([])
+
+        mock_app = mock.MagicMock()
+        mock_app.cfg = {
+            "interval_minutes": 45,
+            "snooze_minutes": 10,
+            "daily_goal_glasses": 8,
+            "sound_enabled": True,
+            "start_with_windows": True,
+            "quiet_hours_enabled": True,
+            "quiet_hours_start": "23:00",
+            "quiet_hours_end": "07:00",
+            "character_scale": 1.0,
+            "character_color": "#5DC2E8",
+            "overlay_mode": "slide_in_overlay",
+            "character_source": "default",
+            "custom_sprites_path": "assets/custom",
+            "slide_speed": 15,
+        }
+        mock_app.paths = mock.MagicMock()
+        mock_app.paths.config_path = "dummy_config.json"
+        mock_app.paths.stats_path = "dummy_stats.json"
+        mock_app.paths.log_path = "dummy_log.log"
+        mock_app.startup_status = mock.MagicMock()
+        mock_app.startup_status.message = "dummy startup"
+        mock_app.diagnostics = mock.MagicMock()
+        mock_app.diagnostics.recent_events.return_value = []
+        mock_app.reminders = mock.MagicMock()
+        mock_app.reminders.status_label.return_value = "Next Reminder in: 14m 20s"
+
+        win = ControlCenterWindow(mock_app)
+        
+        self.assertEqual(win.spin_interval.value(), 45)
+        self.assertEqual(win.spin_snooze.value(), 10)
+        self.assertEqual(win.spin_goal.value(), 8)
+        self.assertTrue(win.chk_sound.isChecked())
+        self.assertTrue(win.chk_startup.isChecked())
+        self.assertTrue(win.chk_quiet.isChecked())
+        self.assertEqual(win.txt_quiet_start.text(), "23:00")
+        self.assertEqual(win.txt_quiet_end.text(), "07:00")
+        
+        # Test tab switching
+        win.switch_tab(1)
+        self.assertEqual(win.stack.currentIndex(), 1)
+        win.switch_tab(2)
+        self.assertEqual(win.stack.currentIndex(), 2)
+
+        # Cleanup
+        win.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

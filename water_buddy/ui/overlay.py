@@ -124,23 +124,21 @@ class CharacterOverlay:
         self.frame_index += 1
 
         # In custom AI mode, let the "in" animation finish its entrance loop before switching to reminder
-        if self.state == "in" and self.frame_index >= len(seq):
+        if self.cfg.get("character_source") == "custom" and self.state == "in" and self.frame_index >= len(seq):
             self.set_state("reminder")
             if getattr(self, "_on_in_complete", None):
                 cb = self._on_in_complete
                 self._on_in_complete = None
                 cb()
-            return
 
         # In custom AI mode, let the "out" animation finish its exit loop before withdrawing
-        if self.state == "out" and self.frame_index >= len(seq):
+        if self.cfg.get("character_source") == "custom" and self.state == "out" and self.frame_index >= len(seq):
             self._finish_slide_out()
             return
 
         # In slide_in_overlay mode, after celebrating or snoozing, slide out after 2 loops
         if self.mode == "slide_in_overlay" and self.state in ("happy", "sleepy") and self.frame_index >= len(seq) * 2:
             self.trigger_slide_out()
-            return
         # In desktop_pet mode, after drinking (happy), settle back to idle after 2 loops.
         # But when snoozing (sleepy), stay asleep (sleepy state) until the next reminder fires!
         elif self.mode != "slide_in_overlay" and self.state == "happy" and self.frame_index >= len(seq) * 2:
