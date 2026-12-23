@@ -1,56 +1,91 @@
-"""Overlay windows: the always-on-top draggable character, slide transitions, and the reminder popup."""
+"""Tkinter fallback overlay windows (used only when PySide6 is unavailable)."""
+from __future__ import annotations
+
 import tkinter as tk
+from typing import Any, Callable
+
 from PIL import ImageTk
 
-from water_buddy.graphics.sprite_loader import load_animation_frames
+from water_buddy.graphics import character
+from water_buddy.graphics.sprite_loader import load_animation_bank
 from water_buddy.services import config as cfgmod
 from water_buddy.services import data as datamod
 
-TRANSPARENT_KEY = "#ff00ff"  # magic-pink key color; made invisible via -transparentcolor on Windows
+TRANSPARENT_KEY = "#ff00ff"  # Windows-only chroma key via -transparentcolor
+
+_ACTIVE_POPUP: ReminderPopup | None = None
+
+
+def _clamp_pos(win: tk.Toplevel, x: int, y: int, w: int, h: int) -> tuple[int, int]:
+    sw = max(w, win.winfo_screenwidth())
+    sh = max(h, win.winfo_screenheight())
+    return (max(0, min(int(x), sw - w)), max(0, min(int(y), sh - h)))
 
 
 class CharacterOverlay:
-    def __init__(self, root, cfg, on_drink, on_snooze, on_open_settings, on_quit):
+    def __init__(
+        self,
+        root: tk.Misc,
+        cfg: dict[str, Any],
+        on_drink: Callable[[int], None],
+        on_snooze: Callable[[], None],
+        on_open_settings: Callable[[], None],
+        on_quit: Callable[[], None],
+        on_position_changed: Callable[[int, int], None] | None = None,
+        on_undo: Callable[[], None] | None = None,
+        on_toggle_pause: Callable[[], None] | None = None,
+    ):
         self.root = root
         self.cfg = cfg
         self.on_drink = on_drink
         self.on_snooze = on_snooze
         self.on_open_settings = on_open_settings
         self.on_quit = on_quit
+        self.on_position_changed = on_position_changed
+        self.on_undo = on_undo
+        self.on_toggle_pause = on_toggle_pause
 
-        self.size = int(140 * cfg.get("character_scale", 1.0))
-        self.frames = load_animation_frames(cfg, self.size)
+        self.size = int(148 * float(cfg.get("character_scale", 1.0)))
+        self.bank = load_animation_bank(cfg, self.size, binary_alpha=True)
+        self.frames = self.bank.frames
+        self.durations_ms = self.bank.durations_ms
         self.state = "idle"
         self.frame_index = 0
         self._drag_data = {"x": 0, "y": 0}
-        self._tk_frames_cache = {}
+        self._tk_frames_cache: dict[tuple[str, int], ImageTk.PhotoImage] = {}
         self._anim_job = None
         self._slide_job = None
+        self._on_in_complete: Callable[[], None] | None = None
+        self._on_out_complete: Callable[[], None] | None = None
         self.mode = cfg.get("overlay_mode", "slide_in_overlay")
-        self.slide_speed = cfg.get("slide_speed", 15)
+        self.slide_speed = max(5, int(cfg.get("slide_speed", 15)))
 
         self.win = tk.Toplevel(root)
-        self.win.overrideredirect(True)          # no title bar / borders
-        self.win.attributes("-topmost", True)     # always on top, like a desktop pet
+        self.win.overrideredirect(True)
+        self.win.attributes("-topmost", True)
         try:
-            self.win.attributes("-transparentcolor", TRANSPARENT_KEY)  # Windows-only
+            self.win.attributes("-transparentcolor", TRANSPARENT_KEY)
         except tk.TclError:
-            pass  # non-Windows: falls back to a solid magenta-ish backing instead of true transparency
+            pass
         self.win.configure(bg=TRANSPARENT_KEY)
 
-        screen_w = self.win.winfo_screenwidth()
-        screen_h = self.win.winfo_screenheight()
-        x = cfg.get("character_x")
-        y = cfg.get("character_y")
-        if x is None or y is None:
-            x = screen_w - self.size - 40
-            y = screen_h - self.size - 100
-        self.target_x = int(x)
-        self.target_y = int(y)
+        sw = self.win.winfo_screenwidth()
+        sh = self.win.winfo_screenheight()
+        raw_x = cfg.get("character_x")
+        raw_y = cfg.get("character_y")
+        if raw_x is None or raw_y is None:
+            raw_x = sw - self.size - 40
+            raw_y = sh - self.size - 96
+        self.target_x, self.target_y = _clamp_pos(self.win, int(raw_x), int(raw_y), self.size, self.size)
         self.win.geometry(f"{self.size}x{self.size}+{self.target_x}+{self.target_y}")
 
-        self.canvas = tk.Canvas(self.win, width=self.size, height=self.size,
-                                 bg=TRANSPARENT_KEY, highlightthickness=0)
+        self.canvas = tk.Canvas(
+            self.win,
+            width=self.size,
+            height=self.size,
+            bg=TRANSPARENT_KEY,
+            highlightthickness=0,
+        )
         self.canvas.pack()
         self.image_item = self.canvas.create_image(self.size // 2, self.size // 2, image=None)
 
@@ -58,103 +93,119 @@ class CharacterOverlay:
         self.canvas.bind("<B1-Motion>", self._on_drag)
         self.canvas.bind("<ButtonRelease-1>", self._end_drag)
         self.canvas.bind("<Button-3>", self._show_context_menu)
+        self.canvas.bind("<Double-Button-1>", lambda _e: self.on_open_settings())
 
         self._build_context_menu()
 
         if self.mode == "slide_in_overlay":
-            self.win.withdraw()  # Hidden by default in slide-in mode!
+            self.win.withdraw()
         else:
             self.win.deiconify()
             self.win.lift()
             self._animate()
 
-    def _build_context_menu(self):
+    def _build_context_menu(self) -> None:
+        glass_ml = int(self.cfg.get("glass_ml", 250))
+        bottle_ml = int(self.cfg.get("bottle_ml", 500))
+        bottle_glasses = max(1, int(round(bottle_ml / max(1, glass_ml))))
         self.menu = tk.Menu(self.win, tearoff=0)
-        self.menu.add_command(label="I drank 1 Glass 💧", command=lambda: self.on_drink(1))
-        self.menu.add_command(label="I drank 1 Bottle (500ml) 🍼", command=lambda: self.on_drink(2))
-        self.menu.add_command(label=f"Snooze {self.cfg['snooze_minutes']} min", command=self.on_snooze)
+        self.menu.add_command(label=f"Log 1 Glass ({glass_ml} ml)", command=lambda: self.on_drink(1))
+        self.menu.add_command(label=f"Log 1 Bottle ({bottle_ml} ml)", command=lambda: self.on_drink(bottle_glasses))
+        if self.on_undo:
+            self.menu.add_command(label="Undo Last Drink", command=self.on_undo)
+        self.menu.add_command(label=f"Snooze {self.cfg.get('snooze_minutes', 10)} min", command=self.on_snooze)
+        if self.on_toggle_pause:
+            self.menu.add_command(label="Pause / Resume Today", command=self.on_toggle_pause)
         self.menu.add_separator()
         self.menu.add_command(label="Settings", command=self.on_open_settings)
         self.menu.add_command(label="Quit Water Buddy", command=self.on_quit)
 
-    def _show_context_menu(self, event):
+    def _show_context_menu(self, event: tk.Event) -> None:
         try:
             self.menu.tk_popup(event.x_root, event.y_root)
         finally:
             self.menu.grab_release()
 
-    def _start_drag(self, event):
+    def _start_drag(self, event: tk.Event) -> None:
         self._drag_data["x"] = event.x
         self._drag_data["y"] = event.y
 
-    def _on_drag(self, event):
+    def _on_drag(self, event: tk.Event) -> None:
         dx = event.x - self._drag_data["x"]
         dy = event.y - self._drag_data["y"]
-        x = self.win.winfo_x() + dx
-        y = self.win.winfo_y() + dy
+        x, y = _clamp_pos(
+            self.win,
+            self.win.winfo_x() + dx,
+            self.win.winfo_y() + dy,
+            self.size,
+            self.size,
+        )
         self.win.geometry(f"+{x}+{y}")
         self.target_x = x
         self.target_y = y
 
-    def _end_drag(self, _event):
+    def _end_drag(self, _event: tk.Event) -> None:
         x, y = self.win.winfo_x(), self.win.winfo_y()
-        self.target_x = x
-        self.target_y = y
-        self.cfg["character_x"] = x
-        self.cfg["character_y"] = y
-        cfgmod.save_config(self.cfg)
+        self.target_x, self.target_y = _clamp_pos(self.win, x, y, self.size, self.size)
+        if self.on_position_changed:
+            self.on_position_changed(self.target_x, self.target_y)
+        else:
+            self.cfg["character_x"] = self.target_x
+            self.cfg["character_y"] = self.target_y
+            cfgmod.save_config(self.cfg)
 
-    def set_state(self, state):
+    def current_anchor(self) -> tuple[int, int, int, int]:
+        return (self.target_x, self.target_y, self.size, self.size)
+
+    def set_state(self, state: str) -> None:
         if state in self.frames and state != self.state:
             self.state = state
             self.frame_index = 0
 
-    def _get_tk_frame(self, state, idx):
+    def _get_tk_frame(self, state: str, idx: int) -> ImageTk.PhotoImage:
         key = (state, idx)
         if key not in self._tk_frames_cache:
             self._tk_frames_cache[key] = ImageTk.PhotoImage(self.frames[state][idx])
         return self._tk_frames_cache[key]
 
-    def _animate(self):
-        seq = self.frames.get(self.state, self.frames["idle"])
+    def _frame_delay_ms(self, state: str, idx: int) -> int:
+        durs = self.durations_ms.get(state)
+        if durs:
+            return max(25, min(250, durs[idx % len(durs)]))
+        fps = character.STATE_FPS.get(state, 15)
+        return max(30, int(round(1000.0 / max(1, fps))))
+
+    def _animate(self) -> None:
+        seq = self.frames.get(self.state) or self.frames.get("idle")
         if not seq:
             return
-        img = self._get_tk_frame(self.state, self.frame_index % len(seq))
+        idx = self.frame_index % len(seq)
+        img = self._get_tk_frame(self.state, idx)
         self.canvas.itemconfig(self.image_item, image=img)
+        delay = self._frame_delay_ms(self.state, idx)
         self.frame_index += 1
 
-        # In custom AI mode, let the "in" animation finish its entrance loop before switching to reminder
-        if self.cfg.get("character_source") == "custom" and self.state == "in" and self.frame_index >= len(seq):
+        if self.bank.source == "custom" and self.state == "in" and self.frame_index >= len(seq):
             self.set_state("reminder")
-            if getattr(self, "_on_in_complete", None):
+            if self._on_in_complete:
                 cb = self._on_in_complete
                 self._on_in_complete = None
                 cb()
 
-        # In custom AI mode, let the "out" animation finish its exit loop before withdrawing
-        if self.cfg.get("character_source") == "custom" and self.state == "out" and self.frame_index >= len(seq):
+        if self.bank.source == "custom" and self.state == "out" and self.frame_index >= len(seq):
             self._finish_slide_out()
             return
 
-        # In slide_in_overlay mode, after celebrating or snoozing, slide out after 2 loops
-        if self.mode == "slide_in_overlay" and self.state in ("happy", "sleepy") and self.frame_index >= len(seq) * 2:
+        if self.mode == "slide_in_overlay" and self.state in ("happy", "drink", "goal_reached", "sleepy") and self.frame_index >= len(seq) * 2:
             self.trigger_slide_out()
-        # In desktop_pet mode, after drinking (happy), settle back to idle after 2 loops.
-        # But when snoozing (sleepy), stay asleep (sleepy state) until the next reminder fires!
-        elif self.mode != "slide_in_overlay" and self.state == "happy" and self.frame_index >= len(seq) * 2:
+            return
+        elif self.mode != "slide_in_overlay" and self.state in ("happy", "drink", "goal_reached") and self.frame_index >= len(seq) * 2:
             self.state = "idle"
             self.frame_index = 0
-            # Do NOT return! Continue below to schedule the next frame of idle animation!
 
-        if self.cfg.get("character_source") == "custom":
-            # For custom AI GIFs/video sequences (~15-25 FPS), use 40-60ms delay
-            delay = 60 if self.state == "idle" else 40
-        else:
-            # For procedural vector sprites (~8 frames), use 120-180ms delay
-            delay = 180 if self.state == "idle" else 120
         self._anim_job = self.win.after(delay, self._animate)
 
-    def _finish_slide_out(self):
+    def _finish_slide_out(self) -> None:
         self.win.withdraw()
         self.set_state("idle")
         if self._anim_job:
@@ -163,13 +214,12 @@ class CharacterOverlay:
             except tk.TclError:
                 pass
             self._anim_job = None
-        if getattr(self, "_on_out_complete", None):
+        if self._on_out_complete:
             cb = self._on_out_complete
             self._on_out_complete = None
             cb()
 
-    def trigger_slide_in(self, on_ready_callback=None):
-        """Slide the character onto the screen from the right side."""
+    def trigger_slide_in(self, on_ready_callback: Callable[[], None] | None = None) -> None:
         if self.mode != "slide_in_overlay":
             self.win.deiconify()
             self.win.lift()
@@ -182,8 +232,7 @@ class CharacterOverlay:
         self.set_state("in")
         self._on_in_complete = on_ready_callback
 
-        if self.cfg.get("character_source") == "custom":
-            # For custom AI sprites, position at target_x right away so the entrance animation (in.gif) plays cleanly!
+        if self.bank.source == "custom":
             self.win.geometry(f"{self.size}x{self.size}+{self.target_x}+{self.target_y}")
             self.win.deiconify()
             self.win.lift()
@@ -193,40 +242,39 @@ class CharacterOverlay:
                 except tk.TclError:
                     pass
             self._animate()
-        else:
-            self.win.geometry(f"{self.size}x{self.size}+{screen_w}+{self.target_y}")
-            self.win.deiconify()
-            self.win.lift()
-            if self._anim_job:
-                try:
-                    self.win.after_cancel(self._anim_job)
-                except tk.TclError:
-                    pass
-            self._animate()
+            return
 
-            def step_in():
-                curr_x = self.win.winfo_x()
-                next_x = max(self.target_x, curr_x - self.slide_speed)
-                self.win.geometry(f"{self.size}x{self.size}+{next_x}+{self.target_y}")
-                if next_x > self.target_x:
-                   self._slide_job = self.win.after(16, step_in)
-                else:
-                   if self.state == "in":
-                       self.set_state("reminder")
-                       if getattr(self, "_on_in_complete", None):
-                           cb = self._on_in_complete
-                           self._on_in_complete = None
-                           cb()
+        self.win.geometry(f"{self.size}x{self.size}+{screen_w}+{self.target_y}")
+        self.win.deiconify()
+        self.win.lift()
+        if self._anim_job:
+            try:
+                self.win.after_cancel(self._anim_job)
+            except tk.TclError:
+                pass
+        self._animate()
 
-            if self._slide_job:
-                try:
-                   self.win.after_cancel(self._slide_job)
-                except tk.TclError:
-                   pass
-            step_in()
+        def step_in() -> None:
+            curr_x = self.win.winfo_x()
+            next_x = max(self.target_x, curr_x - self.slide_speed)
+            self.win.geometry(f"{self.size}x{self.size}+{next_x}+{self.target_y}")
+            if next_x > self.target_x:
+                self._slide_job = self.win.after(16, step_in)
+            elif self.state == "in":
+                self.set_state("reminder")
+                if self._on_in_complete:
+                    cb = self._on_in_complete
+                    self._on_in_complete = None
+                    cb()
 
-    def trigger_slide_out(self, on_complete_callback=None):
-        """Slide the character off-screen back to the right side and withdraw."""
+        if self._slide_job:
+            try:
+                self.win.after_cancel(self._slide_job)
+            except tk.TclError:
+                pass
+        step_in()
+
+    def trigger_slide_out(self, on_complete_callback: Callable[[], None] | None = None) -> None:
         if self.mode != "slide_in_overlay":
             self.set_state("idle")
             if on_complete_callback:
@@ -235,29 +283,28 @@ class CharacterOverlay:
 
         self.set_state("out")
         self._on_out_complete = on_complete_callback
+        if self.bank.source == "custom":
+            return
 
-        if self.cfg.get("character_source") == "custom":
-            # Let the custom out GIF play its exit animation completely in place before withdrawing!
-            pass
-        else:
-            screen_w = self.win.winfo_screenwidth()
-            def step_out():
-                curr_x = self.win.winfo_x()
-                next_x = curr_x + self.slide_speed
-                self.win.geometry(f"{self.size}x{self.size}+{next_x}+{self.target_y}")
-                if next_x < screen_w:
-                   self._slide_job = self.win.after(16, step_out)
-                else:
-                   self._finish_slide_out()
+        screen_w = self.win.winfo_screenwidth()
 
-            if self._slide_job:
-                try:
-                   self.win.after_cancel(self._slide_job)
-                except tk.TclError:
-                   pass
-            step_out()
+        def step_out() -> None:
+            curr_x = self.win.winfo_x()
+            next_x = curr_x + self.slide_speed
+            self.win.geometry(f"{self.size}x{self.size}+{next_x}+{self.target_y}")
+            if next_x < screen_w:
+                self._slide_job = self.win.after(16, step_out)
+            else:
+                self._finish_slide_out()
 
-    def destroy(self):
+        if self._slide_job:
+            try:
+                self.win.after_cancel(self._slide_job)
+            except tk.TclError:
+                pass
+        step_out()
+
+    def destroy(self) -> None:
         if self._anim_job:
             try:
                 self.win.after_cancel(self._anim_job)
@@ -275,64 +322,96 @@ class CharacterOverlay:
 
 
 class ReminderPopup:
-    """Enhanced speech-bubble style popup with progress bar and quick volume buttons."""
+    """Clean, emoji-free speech-bubble reminder popup (single active instance)."""
 
-    def __init__(self, root, cfg, message, on_drink, on_snooze):
+    def __init__(
+        self,
+        root: tk.Misc,
+        cfg: dict[str, Any],
+        message: str,
+        on_drink: Callable[[int], None],
+        on_snooze: Callable[[], None],
+        anchor: tuple[int, int, int, int] | None = None,
+        today_count: int | None = None,
+        streak: int | None = None,
+    ):
+        global _ACTIVE_POPUP
+        if _ACTIVE_POPUP is not None:
+            _ACTIVE_POPUP.dismiss()
+        _ACTIVE_POPUP = self
+
+        dark = cfg.get("theme_mode", "dark") != "light"
+        bg = "#162036" if dark else "#FFFFFF"
+        fg = "#F1F5F9" if dark else "#0F172A"
+        muted = "#94A3B8" if dark else "#475569"
+        accent = character.normalize_hex_color(cfg.get("character_color", "#4CC3F7"))
+        btn_sec_bg = "#24324F" if dark else "#E2E8F0"
+        btn_sec_fg = "#F1F5F9" if dark else "#0F172A"
+
         self.win = tk.Toplevel(root)
         self.win.overrideredirect(True)
         self.win.attributes("-topmost", True)
-        self.win.configure(bg="#ffffff")
+        self.win.configure(bg=bg)
 
-        char_x = cfg.get("character_x") or 100
-        char_y = cfg.get("character_y") or 100
-        w, h = 300, 180
-        screen_w = self.win.winfo_screenwidth()
-        screen_h = self.win.winfo_screenheight()
-        x = min(max(0, char_x - w + 100), screen_w - w - 10)
-        y = max(0, min(char_y - h - 10, screen_h - h - 10))
-        self.win.geometry(f"{w}x{h}+{int(x)}+{int(y)}")
+        w, h = 312, 186
+        if anchor is not None:
+            char_x, char_y, char_w, _char_h = anchor
+        else:
+            raw_x = cfg.get("character_x")
+            raw_y = cfg.get("character_y")
+            char_x = int(raw_x) if raw_x is not None else self.win.winfo_screenwidth() - 190
+            char_y = int(raw_y) if raw_y is not None else self.win.winfo_screenheight() - 250
+            char_w = 148
 
-        frame = tk.Frame(self.win, bg="#ffffff", highlightbackground="#5DC2E8", highlightthickness=2)
-        frame.pack(fill="both", expand=True, padx=2, pady=2)
+        x, y = _clamp_pos(self.win, char_x - w + char_w // 2 + 40, char_y - h - 10, w, h)
+        self.win.geometry(f"{w}x{h}+{x}+{y}")
 
-        # Title with Streak Badge
-        goal = max(1, cfg.get("daily_goal_glasses", 8))
-        streak = datamod.get_streak(goal)
-        title_text = f"🔥 {streak} Day Streak!" if streak > 0 else "💧 Hydration Time!"
-        tk.Label(frame, text=title_text, bg="#ffffff", fg="#5DC2E8",
-                 font=("Segoe UI", 10, "bold")).pack(pady=(10, 2))
+        frame = tk.Frame(self.win, bg=bg, highlightbackground=accent, highlightthickness=2)
+        frame.pack(fill="both", expand=True, padx=1, pady=1)
 
-        # Reminder Message
-        tk.Label(frame, text=message, bg="#ffffff", fg="#333333",
-                 font=("Segoe UI", 11, "bold"), wraplength=270, justify="center").pack(pady=(2, 6), padx=10)
+        goal = max(1, int(cfg.get("daily_goal_glasses", 8)))
+        count_val = datamod.get_today_count() if today_count is None else int(today_count)
+        streak_val = datamod.get_streak(goal) if streak is None else int(streak)
+        title_text = f"HYDRATION TIME  ·  {streak_val}d Streak" if streak_val > 0 else "HYDRATION TIME"
+        tk.Label(frame, text=title_text, bg=bg, fg=accent,
+                 font=("Segoe UI", 9, "bold")).pack(pady=(12, 4))
 
-        # Visual Progress Bar
-        today_count = datamod.get_today_count()
-        pct = min(100, int((today_count / goal) * 100))
-        filled = int((pct / 100) * 14)
-        bar = "█" * filled + "░" * (14 - filled)
-        progress_text = f"[{bar}] {today_count}/{goal} ({pct}%)"
-        tk.Label(frame, text=progress_text, bg="#ffffff", fg="#666666",
-                 font=("Consolas", 9)).pack(pady=(0, 12))
+        tk.Label(frame, text=message, bg=bg, fg=fg,
+                 font=("Segoe UI", 11, "bold"), wraplength=276, justify="center").pack(pady=(2, 8), padx=12)
 
-        # Button Frame
-        btn_frame = tk.Frame(frame, bg="#ffffff")
+        pct = min(100, int(round((count_val / float(goal)) * 100)))
+        bar_canvas = tk.Canvas(frame, width=250, height=10, bg=bg, highlightthickness=0)
+        bar_canvas.pack(pady=(0, 4))
+        bar_canvas.create_rectangle(0, 0, 250, 10, fill=btn_sec_bg, width=0)
+        fill_w = int(250 * pct / 100.0)
+        if fill_w > 0:
+            bar_canvas.create_rectangle(0, 0, fill_w, 10, fill=accent if pct < 100 else "#34D399", width=0)
+
+        glass_ml = int(cfg.get("glass_ml", 250))
+        bottle_ml = int(cfg.get("bottle_ml", 500))
+        bottle_glasses = max(1, int(round(bottle_ml / max(1, glass_ml))))
+        tk.Label(frame, text=f"{count_val}/{goal} glasses ({count_val * glass_ml:,} ml)  ·  {pct}%",
+                 bg=bg, fg=muted, font=("Segoe UI", 8)).pack(pady=(0, 12))
+
+        btn_frame = tk.Frame(frame, bg=bg)
         btn_frame.pack(pady=(0, 10))
-
-        tk.Button(btn_frame, text="+1 Glass 💧", bg="#5DC2E8", fg="white", relief="flat",
-                  font=("Segoe UI", 9, "bold"), padx=8, pady=4,
+        tk.Button(btn_frame, text="+1 Glass", bg=accent, fg="#07131E", relief="flat",
+                  font=("Segoe UI", 9, "bold"), padx=10, pady=5,
                   command=lambda: self._handle(lambda: on_drink(1))).pack(side="left", padx=4)
-        tk.Button(btn_frame, text="+2 Bottle 🍼", bg="#2aa1d3", fg="white", relief="flat",
-                  font=("Segoe UI", 9, "bold"), padx=8, pady=4,
-                  command=lambda: self._handle(lambda: on_drink(2))).pack(side="left", padx=4)
-        tk.Button(btn_frame, text="Snooze", bg="#e0e0e0", fg="#333333", relief="flat",
-                  font=("Segoe UI", 9), padx=8, pady=4,
+        tk.Button(btn_frame, text=f"+{bottle_glasses} Bottle", bg=btn_sec_bg, fg=btn_sec_fg, relief="flat",
+                  font=("Segoe UI", 9, "bold"), padx=10, pady=5,
+                  command=lambda: self._handle(lambda: on_drink(bottle_glasses))).pack(side="left", padx=4)
+        tk.Button(btn_frame, text="Snooze", bg=btn_sec_bg, fg=muted, relief="flat",
+                  font=("Segoe UI", 9), padx=10, pady=5,
                   command=lambda: self._handle(on_snooze)).pack(side="left", padx=4)
 
-        # Auto-snooze after 2 minutes
-        self._auto_job = self.win.after(120000, lambda: self._handle(on_snooze))
+        auto_ms = max(15, int(cfg.get("auto_snooze_seconds", 120))) * 1000
+        self._auto_job = self.win.after(auto_ms, lambda: self._handle(on_snooze))
 
-    def _handle(self, callback):
+    def dismiss(self) -> None:
+        global _ACTIVE_POPUP
+        if _ACTIVE_POPUP is self:
+            _ACTIVE_POPUP = None
         try:
             self.win.after_cancel(self._auto_job)
         except tk.TclError:
@@ -341,4 +420,7 @@ class ReminderPopup:
             self.win.destroy()
         except tk.TclError:
             pass
+
+    def _handle(self, callback: Callable[[], None]) -> None:
+        self.dismiss()
         callback()
