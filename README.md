@@ -1,36 +1,84 @@
-# Water Buddy v2.0
+# Water Buddy v2.0.1
 
-A redesigned, robust desktop hydration companion starring **Dripsy 2.0** — a custom procedural animated mascot with true 32-bit transparency, squash-and-stretch physics, live internal water fill, swappable accessories, and a modern 5-tab PySide6 Control Center.
+A redesigned, robust desktop hydration companion starring **Dripsy 2.0**: a custom procedural animated mascot with true 32-bit transparency, squash-and-stretch physics, live internal water fill, swappable accessories, and a modern 5-tab PySide6 Control Center.
 
 <p align="center">
-  <img src="assets/screenshots/dripsy_2_showcase.png" width="760" alt="Dripsy 2.0 Animation & Accessory Showcase" />
+  <img src="assets/screenshots/dripsy_2_showcase.png" width="760" alt="Dripsy 2.0 Animation and Accessory Showcase" />
 </p>
 
 ---
 
-## What's New in v2.0
+## Screenshots
+
+### Reminder Overlay & Dashboard
+<p align="center">
+  <img src="assets/screenshots/reminder_popup.png" width="520" alt="Floating Reminder Popup and Dripsy 2.0 Overlay" />
+</p>
+
+<p align="center">
+  <img src="assets/screenshots/dashboard.png" width="780" alt="Control Center Dashboard" />
+</p>
+
+### Control Center Views
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/screenshots/mascot_studio.png" width="100%" alt="Mascot Studio" /><br />
+      <sub><strong>Mascot Studio</strong>: palettes, accessories, state previews, and custom sprites</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/screenshots/schedule.png" width="100%" alt="Schedule and Reminders" /><br />
+      <sub><strong>Schedule &amp; Reminders</strong>: cadence, goals, quiet hours, and sounds</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/screenshots/history.png" width="100%" alt="History and Analytics" /><br />
+      <sub><strong>History &amp; Analytics</strong>: 7 / 14 / 30-day trends, averages, and CSV export</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/screenshots/diagnostics.png" width="100%" alt="System Diagnostics" /><br />
+      <sub><strong>System Diagnostics</strong>: data paths, startup status, and live log tail</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## What's New in v2.0.1
+
+- **Control Center UI Polish**:
+  - Fixed sidebar navigation height so all 5 tabs (`Dashboard`, `Schedule`, `Mascot Studio`, `History`, `Diagnostics`) remain visible without clipping or internal scrollbars.
+  - Improved `Today's Log` column balance and entry spacing on the Dashboard.
+  - Cleaned up `QSpinBox` and `QTimeEdit` button styling for consistent dark-theme input surfaces.
+- **Documentation & Test Maintenance**:
+  - Replaced legacy v1 screenshots with fresh v2.0.1 captures across all Control Center tabs and the floating reminder overlay.
+  - Updated the `ControlCenterWindow` unit test mock so the full 38-test suite passes.
+  - Added standalone Windows executable packaging (`WaterBuddy-v2.0.1-win64.exe`).
+
+## Highlights from v2.0
 
 - **All-New Original Character Rig (`Dripsy 2.0`)**:
   - Smooth cubic-Bezier mochi-droplet silhouette rendered with supersampled anti-aliasing.
-  - **8 Expressive Animation States**: `idle`, `happy`, `drink`, `reminder`, `sleepy`, `in`, `out`, and `goal_reached` — complete with natural blinking, secondary tip sway, articulated stubby arms & feet, props (water glass & ringing bell), and rising particles (hearts, sparkles, droplets, Zzz, confetti).
+  - **8 Expressive Animation States**: `idle`, `happy`, `drink`, `reminder`, `sleepy`, `in`, `out`, and `goal_reached`, complete with natural blinking, secondary tip sway, articulated stubby arms and feet, props (water glass and ringing bell), and rising particles (hearts, sparkles, droplets, Zzz, confetti).
   - **Live Internal Hydration Level**: Water gently sloshes inside Dripsy's tummy reflecting your actual daily goal progress.
-  - **7 Curated Color Palettes & 6 Swappable Accessories**: Sprout Leaf, Round Glasses, Star Crown, Cozy Beanie, Headphones, or Classic Clean — plus custom hex colors.
+  - **7 Curated Color Palettes & 6 Swappable Accessories**: Sprout Leaf, Round Glasses, Star Crown, Cozy Beanie, Headphones, or Classic Clean, plus custom hex colors.
   - **Dynamic System Tray Icon**: Crisp Dripsy icon wrapped in a live circular hydration progress ring (with status dot for pause / quiet hours).
 - **Unified Pure-Qt Overlay Architecture (with Tkinter Fallback)**:
-  - Runs on a **single PySide6 event loop** when installed — zero competing GUI loops, zero 100 Hz polling burn.
-  - **True 32-bit RGBA translucent overlay** (`WA_TranslucentBackground`) — no magenta chroma-key fringes, crisp soft shadows, and smooth cubic ease-out slide-in / slide-out.
+  - Runs on a **single PySide6 event loop** when installed: zero competing GUI loops and zero 100 Hz polling burn.
+  - **True 32-bit RGBA translucent overlay** (`WA_TranslucentBackground`): no magenta chroma-key fringes, crisp soft shadows, and smooth cubic ease-out slide-in / slide-out.
   - Modern floating reminder speech bubble with custom vector icon (zero emoji tofu boxes), single-instance guard, smart monitor-edge clamping, and auto-snooze countdown bar.
   - Graceful fallback to the upgraded Tkinter backend when PySide6 is not installed (or with `--ui tk`).
 - **Redesigned 5-Tab Control Center** (Dark & Light modes, dynamic accent matching your mascot):
   1. **Dashboard**: Circular hydration progress ring, interactive click-to-wave Dripsy stage, Active & Best Streak, smart hydration pace indicator, quick `+1 Glass` / `+1 Bottle` / `Undo` / `Snooze` / `Pause` / `Test` actions, 7-day bar chart, and today's timestamped log.
   2. **Schedule**: Interval, snooze, auto-snooze, daily goal, custom glass/bottle ml volumes, `QTimeEdit` quiet-hours pickers, synthesized sound preview (`droplet`, `chime`, `gentle`, `system`), and startup integration.
   3. **Mascot Studio**: Live interactive stage with state preview chips, tummy water-fill preview slider, palette swatches, accessories, scale slider, custom sprite folder picker with live per-state validation checklist, and one-click GIF export.
-  4. **History & Analytics**: 7 / 14 / 30-day interactive bar charts with dashed goal line & hover tooltips, averages, completion rate, CSV export, and safe reset-today.
+  4. **History & Analytics**: 7 / 14 / 30-day interactive bar charts with dashed goal line and hover tooltips, averages, completion rate, CSV export, and safe reset-today.
   5. **Diagnostics**: Paths, active UI backend, startup status, recovery notices, session event log, log file tail, one-click open folder/log, and copy-diagnostics button.
 - **Hardened Reliability Layer**:
   - **Wall-clock heartbeat timer** survives sleep/hibernate without losing reminders or spamming duplicates.
   - **Midnight pause auto-expiry** so "Pause Today" resets cleanly the next morning.
-  - **Active streak protection** so your multi-day streak doesn't falsely show `0` every morning before you finish today's goal.
+  - **Active streak protection** so your multi-day streak does not falsely show `0` every morning before you finish today's goal.
   - **Thread-safe atomic `fsync` JSON saves** with automatic `.bak` backup recovery and hex color validation.
   - **Async custom sprite loading** preserving GIF per-frame durations and smooth anti-aliased RGBA edges (fixed alpha-multiplication bug on semi-transparent sprites).
   - **PID-aware single-instance lock** prevents duplicate tray icons and conflicting writes.
@@ -40,11 +88,16 @@ A redesigned, robust desktop hydration companion starring **Dripsy 2.0** — a c
 
 ## Installation & Quick Start
 
-### Requirements
+### Standalone Windows Executable
+Download `WaterBuddy-v2.0.1-win64.exe` from the [GitHub Releases](https://github.com/sizwinz/WaterBuddy/releases) page and launch it directly (no Python installation required).
+
+### Run from Source
+
+#### Requirements
 - Python 3.10+
 - Windows 10/11 recommended (also runs cross-platform on macOS/Linux with PySide6).
 
-### Setup
+#### Setup
 ```bash
 git clone https://github.com/sizwinz/WaterBuddy.git
 cd WaterBuddy
@@ -52,7 +105,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-### CLI Options
+#### CLI Options
 ```bash
 python main.py                       # Launch (auto-selects PySide6 Qt, falls back to Tkinter)
 python main.py --ui tk               # Force Tkinter fallback backend
@@ -62,7 +115,7 @@ python main.py --export-assets ./out # Export all 8 Dripsy 2.0 animated GIFs + s
 python main.py --version             # Show version
 ```
 
-### Running Silently on Windows
+#### Running Silently on Windows
 ```bash
 pythonw main.py
 ```
@@ -93,7 +146,7 @@ WaterBuddy/
 ├── requirements.txt                # Pillow, pystray, PySide6
 ├── config.example.json             # Complete v2.0 configuration schema
 ├── water_buddy/
-│   ├── __init__.py                 # Package version (2.0.0)
+│   ├── __init__.py                 # Package version (2.0.1)
 │   ├── main.py                     # Unified Qt-first / Tk-fallback orchestrator
 │   ├── graphics/
 │   │   ├── character.py            # Dripsy 2.0 procedural rig, tray icon & GIF exporter
@@ -101,7 +154,7 @@ WaterBuddy/
 │   ├── ui/
 │   │   ├── theme.py                # Dark & Light QSS design system
 │   │   ├── widgets.py              # DripsyStage, HydrationRing, HistoryBarChart, Swatches
-│   │   ├── qt_overlay.py           # True-RGBA PySide6 overlay & glassmorphic reminder popup
+│   │   ├── qt_overlay.py           # True-RGBA PySide6 overlay & floating reminder popup
 │   │   ├── control_center.py       # 5-tab Control Center v2.0
 │   │   ├── overlay.py              # Upgraded Tkinter fallback overlay
 │   │   └── settings.py             # Upgraded Tkinter fallback settings dialog
@@ -132,4 +185,4 @@ All tests use temporary directories and never mutate your real Water Buddy confi
 
 ## License
 
-This project is licensed under the MIT License — see [`LICENSE`](LICENSE) for details.
+This project is licensed under the MIT License; see [`LICENSE`](LICENSE) for details.

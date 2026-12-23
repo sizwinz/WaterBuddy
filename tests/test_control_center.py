@@ -37,12 +37,27 @@ class TestControlCenterUI(unittest.TestCase):
         mock_app.paths.config_path = "dummy_config.json"
         mock_app.paths.stats_path = "dummy_stats.json"
         mock_app.paths.log_path = "dummy_log.log"
+        mock_app.stats = mock.MagicMock()
+        mock_app.stats.get_today_count.return_value = 3
+        mock_app.stats.get_active_streak.return_value = 2
+        mock_app.stats.get_best_streak.return_value = 5
+        mock_app.stats.get_history.return_value = []
+        mock_app.stats.get_today_events.return_value = []
+        mock_app.stats.get_weekly_average.return_value = 6.0
+        mock_app.stats.get_goal_completion_rate.return_value = 75.0
+        mock_app.stats.get_total_glasses.return_value = 42
+        mock_app.paused_today = False
+        mock_app.tray_available = False
+        mock_app.ui_backend = "qt"
+        mock_app._in_quiet_hours.return_value = False
         mock_app.startup_status = mock.MagicMock()
         mock_app.startup_status.message = "dummy startup"
         mock_app.diagnostics = mock.MagicMock()
         mock_app.diagnostics.recent_events.return_value = []
+        mock_app.diagnostics.read_log_tail.return_value = []
         mock_app.reminders = mock.MagicMock()
         mock_app.reminders.status_label.return_value = "Next Reminder in: 14m 20s"
+        mock_app.reminders.get_pace_status.return_value = ("On track", "ok")
 
         win = ControlCenterWindow(mock_app)
         

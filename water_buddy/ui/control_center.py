@@ -217,6 +217,8 @@ class ControlCenterWindow(QMainWindow):
 
         self.nav_list = QListWidget()
         self.nav_list.setObjectName("nav_list")
+        self.nav_list.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.nav_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.nav_list.addItems([
             "Dashboard",
             "Schedule",
@@ -224,6 +226,7 @@ class ControlCenterWindow(QMainWindow):
             "History",
             "Diagnostics",
         ])
+        self.nav_list.setMinimumHeight(315)
         self.nav_list.setCurrentRow(0)
         self.nav_list.currentRowChanged.connect(self.switch_tab)
         sl.addWidget(self.nav_list)
@@ -439,7 +442,7 @@ class ControlCenterWindow(QMainWindow):
         cl.addWidget(ct)
         self.dash_chart = HistoryBarChartWidget()
         cl.addWidget(self.dash_chart)
-        split.addWidget(chart_card, 3)
+        split.addWidget(chart_card, 4)
 
         log_card = _make_card("card")
         ll = QVBoxLayout(log_card)
@@ -449,9 +452,10 @@ class ControlCenterWindow(QMainWindow):
         ll.addWidget(lt)
         self.today_events_list = QListWidget()
         self.today_events_list.setObjectName("events_list")
+        self.today_events_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.today_events_list.setMinimumHeight(165)
         ll.addWidget(self.today_events_list)
-        split.addWidget(log_card, 2)
+        split.addWidget(log_card, 3)
 
         layout.addLayout(split)
         layout.addStretch()
@@ -1133,7 +1137,7 @@ class ControlCenterWindow(QMainWindow):
                 ts = ev.get("time", "--:--")
                 lbl = ev.get("label", "water")
                 amt = int(ev.get("amount", 1))
-                self.today_events_list.addItem(f"{ts}   +{amt}  ({amt * glass_ml} ml)  ·  {lbl}")
+                self.today_events_list.addItem(f"{ts}  +{amt} ({amt * glass_ml} ml) · {lbl}")
 
         # Sync mascot internal water fill
         self.dash_mascot.set_appearance(hydration_ratio=min(1.0, today_count / float(goal)))

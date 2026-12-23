@@ -335,6 +335,12 @@ QSpinBox:focus, QLineEdit:focus, QComboBox:focus, QTimeEdit:focus {{
     border: 1.5px solid {pal.accent};
 }}
 
+QSpinBox::up-button, QSpinBox::down-button, QTimeEdit::up-button, QTimeEdit::down-button {{
+    background-color: transparent;
+    border: none;
+    width: 18px;
+}}
+
 QComboBox::drop-down {{
     border: none;
     width: 24px;
