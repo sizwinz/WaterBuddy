@@ -1,4 +1,4 @@
-"""Windows startup registration for Water Buddy."""
+"""Windows startup registration and status inspection for Water Buddy."""
 from __future__ import annotations
 
 import os
@@ -19,10 +19,31 @@ class StartupStatus:
 
 
 def build_startup_command(main_script_path: str) -> str:
+    if getattr(sys, "frozen", False):
+        return f'"{sys.executable}"'
     pythonw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
     if not os.path.exists(pythonw):
         pythonw = sys.executable
     return f'"{pythonw}" "{main_script_path}"'
+
+
+def get_startup_status() -> StartupStatus:
+    """Inspect current startup registration without modifying it."""
+    if sys.platform != "win32":
+        return StartupStatus(False, "unsupported", "Startup registration is only supported on Windows.")
+    import winreg
+
+    try:
+        key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY_PATH, 0, winreg.KEY_READ)
+        try:
+            value, _ = winreg.QueryValueEx(key, APP_NAME)
+            return StartupStatus(True, "enabled", "Startup registration is enabled.", str(value))
+        except FileNotFoundError:
+            return StartupStatus(False, "disabled", "Startup registration is disabled.")
+        finally:
+            winreg.CloseKey(key)
+    except OSError as exc:
+        return StartupStatus(False, "error", f"Could not inspect startup status: {exc}")
 
 
 def enable_startup(main_script_path: str) -> StartupStatus:

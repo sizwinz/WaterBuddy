@@ -1,143 +1,135 @@
-# Water Buddy
+# Water Buddy v2.0
 
-A customizable, animated desktop hydration companion ("Dripsy") that floats on your desktop, reminds you to drink water on a smart schedule, and supports Custom AI-Generated Avatars.
+A redesigned, robust desktop hydration companion starring **Dripsy 2.0** — a custom procedural animated mascot with true 32-bit transparency, squash-and-stretch physics, live internal water fill, swappable accessories, and a modern 5-tab PySide6 Control Center.
 
 <p align="center">
-  <img src="assets/screenshots/mascot_standing.png" width="120" alt="Standing Mascot" />
-  <img src="assets/screenshots/mascot_drinking.png" width="120" alt="Drinking Mascot" />
-  <img src="assets/screenshots/mascot_sitting.png" width="120" alt="Sitting Mascot" />
+  <img src="assets/screenshots/dripsy_2_showcase.png" width="760" alt="Dripsy 2.0 Animation & Accessory Showcase" />
 </p>
 
 ---
 
-## Overview
+## What's New in v2.0
 
-Water Buddy sits unobtrusively on your desktop or slides in from the screen edge when it is time to hydrate. With built-in tracking, customizable reminder intervals, and a live countdown tracker in your system tray, staying hydrated while coding or working has never been easier.
-
-<p align="center">
-  <img src="assets/screenshots/reminder_popup.png" width="400" alt="Reminder Popup" />
-  <img src="assets/screenshots/settings_window.png" width="300" alt="Settings Window" />
-</p>
+- **All-New Original Character Rig (`Dripsy 2.0`)**:
+  - Smooth cubic-Bezier mochi-droplet silhouette rendered with supersampled anti-aliasing.
+  - **8 Expressive Animation States**: `idle`, `happy`, `drink`, `reminder`, `sleepy`, `in`, `out`, and `goal_reached` — complete with natural blinking, secondary tip sway, articulated stubby arms & feet, props (water glass & ringing bell), and rising particles (hearts, sparkles, droplets, Zzz, confetti).
+  - **Live Internal Hydration Level**: Water gently sloshes inside Dripsy's tummy reflecting your actual daily goal progress.
+  - **7 Curated Color Palettes & 6 Swappable Accessories**: Sprout Leaf, Round Glasses, Star Crown, Cozy Beanie, Headphones, or Classic Clean — plus custom hex colors.
+  - **Dynamic System Tray Icon**: Crisp Dripsy icon wrapped in a live circular hydration progress ring (with status dot for pause / quiet hours).
+- **Unified Pure-Qt Overlay Architecture (with Tkinter Fallback)**:
+  - Runs on a **single PySide6 event loop** when installed — zero competing GUI loops, zero 100 Hz polling burn.
+  - **True 32-bit RGBA translucent overlay** (`WA_TranslucentBackground`) — no magenta chroma-key fringes, crisp soft shadows, and smooth cubic ease-out slide-in / slide-out.
+  - Modern floating reminder speech bubble with custom vector icon (zero emoji tofu boxes), single-instance guard, smart monitor-edge clamping, and auto-snooze countdown bar.
+  - Graceful fallback to the upgraded Tkinter backend when PySide6 is not installed (or with `--ui tk`).
+- **Redesigned 5-Tab Control Center** (Dark & Light modes, dynamic accent matching your mascot):
+  1. **Dashboard**: Circular hydration progress ring, interactive click-to-wave Dripsy stage, Active & Best Streak, smart hydration pace indicator, quick `+1 Glass` / `+1 Bottle` / `Undo` / `Snooze` / `Pause` / `Test` actions, 7-day bar chart, and today's timestamped log.
+  2. **Schedule**: Interval, snooze, auto-snooze, daily goal, custom glass/bottle ml volumes, `QTimeEdit` quiet-hours pickers, synthesized sound preview (`droplet`, `chime`, `gentle`, `system`), and startup integration.
+  3. **Mascot Studio**: Live interactive stage with state preview chips, tummy water-fill preview slider, palette swatches, accessories, scale slider, custom sprite folder picker with live per-state validation checklist, and one-click GIF export.
+  4. **History & Analytics**: 7 / 14 / 30-day interactive bar charts with dashed goal line & hover tooltips, averages, completion rate, CSV export, and safe reset-today.
+  5. **Diagnostics**: Paths, active UI backend, startup status, recovery notices, session event log, log file tail, one-click open folder/log, and copy-diagnostics button.
+- **Hardened Reliability Layer**:
+  - **Wall-clock heartbeat timer** survives sleep/hibernate without losing reminders or spamming duplicates.
+  - **Midnight pause auto-expiry** so "Pause Today" resets cleanly the next morning.
+  - **Active streak protection** so your multi-day streak doesn't falsely show `0` every morning before you finish today's goal.
+  - **Thread-safe atomic `fsync` JSON saves** with automatic `.bak` backup recovery and hex color validation.
+  - **Async custom sprite loading** preserving GIF per-frame durations and smooth anti-aliased RGBA edges (fixed alpha-multiplication bug on semi-transparent sprites).
+  - **PID-aware single-instance lock** prevents duplicate tray icons and conflicting writes.
+  - **Pure-Python procedural sound synthesizer** generates gentle droplet/chime/chord WAVs locally with zero external dependencies.
 
 ---
 
-## Features
-
-- **Two Display Modes**:
-  - **Slide-in Overlay (Default)**: Keeps your screen clean while working. When a reminder is due, your buddy slides smoothly onto the screen, delivers a popup alert, celebrates when you log a drink, and slides back out.
-  - **Always-on-Top Desktop Pet**: Stays permanently visible on your screen like a Shimeji companion. When snoozed, the pet dozes off (`sleepy` animation) on your desktop until the next reminder fires.
-- **Custom AI Sprites Engine**: Switch from default vector graphics to your own custom animated GIFs or sprite sheets. Bring any character to life with dedicated animations for entrance, exit, drinking, snoozing, idling, and reminding.
-- **Live System Tray Countdown**: Check the exact time remaining until your next reminder by hovering over or right-clicking the Water Buddy icon in your Windows taskbar (e.g., `Next Reminder: in 14m 20s (at 3:45 PM)`).
-- **Daily Goals & Streak Tracking**: Track daily hydration targets (default 8 glasses). Each successful day builds your consecutive streak badge.
-- **Smart Scheduling**:
-  - **Quiet Hours**: Mute reminders overnight (default 23:00–07:00), fully configurable.
-  - **Auto-Snooze**: Unanswered popups automatically snooze after 2 minutes so they do not block your screen.
-  - **Pause Today**: One-click silence from the system tray when you are in meetings or presentations.
-- **Zero-Configuration Startup**: Optional silent auto-launch with Windows boot via user registry (no administrator rights required).
-- **100% Offline & Private**: Built entirely with Python, Tkinter, and Pillow. No external telemetry or cloud dependencies.
-
----
-
-## Installation & Setup
+## Installation & Quick Start
 
 ### Requirements
-- Windows 10 or 11 (required for transparent canvas keying via `-transparentcolor`).
 - Python 3.10+
+- Windows 10/11 recommended (also runs cross-platform on macOS/Linux with PySide6).
 
-### Quick Start
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/yourusername/WaterBuddy.git
-   cd WaterBuddy
-   ```
-2. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-3. Run the application:
-   ```bash
-   python main.py
-   ```
-   *(Note: The first run automatically creates your configurations and stats files in your user data directory).*
+### Setup
+```bash
+git clone https://github.com/sizwinz/WaterBuddy.git
+cd WaterBuddy
+pip install -r requirements.txt
+python main.py
+```
 
-### User Data Location
+### CLI Options
+```bash
+python main.py                       # Launch (auto-selects PySide6 Qt, falls back to Tkinter)
+python main.py --ui tk               # Force Tkinter fallback backend
+python main.py --reset-position      # Reset companion to bottom-right corner
+python main.py --diagnostics         # Print JSON diagnostics summary and exit
+python main.py --export-assets ./out # Export all 8 Dripsy 2.0 animated GIFs + showcase sheet
+python main.py --version             # Show version
+```
 
-Water Buddy stores personal settings and hydration stats in your Windows user profile:
-
-- Settings: `%APPDATA%/WaterBuddy/config.json`
-- Stats: `%APPDATA%/WaterBuddy/stats.json`
-- Logs: `%LOCALAPPDATA%/WaterBuddy/logs/waterbuddy.log`
-
-If older root-level `config.json` or `stats.json` files exist from development builds, Water Buddy copies them into the app-data folder on first launch and leaves the originals untouched.
-
-### Running Silently in Background
-To run Water Buddy without keeping a terminal console window open, use `pythonw`:
+### Running Silently on Windows
 ```bash
 pythonw main.py
 ```
 
 ---
 
-## Custom AI Sprites Mode
+## User Data Locations
 
-Replace the default vector droplet with your own anime mascot, 3D robot, or custom pet using our built-in custom asset loader.
+- **Windows**: `%APPDATA%/WaterBuddy/` (`config.json`, `stats.json`, `drink_events.json`), `%LOCALAPPDATA%/WaterBuddy/logs/waterbuddy.log`
+- **macOS**: `~/Library/Application Support/WaterBuddy/`, `~/Library/Caches/WaterBuddy/logs/waterbuddy.log`
+- **Linux**: `$XDG_CONFIG_HOME/WaterBuddy/` (`~/.config/WaterBuddy/`), `$XDG_STATE_HOME/WaterBuddy/logs/waterbuddy.log`
 
-1. Read our step-by-step AI prompt engineering guide in **[`assets/custom/AI_PROMPTS_GUIDE.md`](assets/custom/AI_PROMPTS_GUIDE.md)** for generating sprites with Midjourney, DALL-E 3, Luma Dream Machine, or Kling AI.
-2. Place your animated GIFs or image sequences into the appropriate directories inside `assets/custom/`:
-   ```
-   assets/custom/
-     ├── in/        # Entrance animation
-     ├── out/       # Exit animation
-     ├── idle/      # Floating / blinking loop
-     ├── happy/     # Drinking celebration (+1 / +2 glasses)
-     ├── sleepy/    # Snoozed / sleeping animation
-     └── reminder/  # Hydration alert loop
-   ```
-3. **Automated Optimization**: Run our bundled optimizer utility to resize heavy GIFs or clean up transparent backgrounds:
-   ```bash
-   python assets/custom/optimize_sprites.py
-   ```
-4. Open **Settings** from the tray icon or right-click menu, select **Custom AI Sprites**, and click **Save**.
+Legacy root-level `config.json` and `stats.json` files are migrated automatically on first launch and left untouched.
+
+---
+
+## Custom AI Sprites Support
+
+Prefer your own animated mascot GIFs? Place them inside `assets/custom/{in,out,idle,happy,sleepy,reminder}/` (see [`assets/custom/AI_PROMPTS_GUIDE.md`](assets/custom/AI_PROMPTS_GUIDE.md)), then select **Custom AI Sprites / GIFs** inside **Mascot Studio**. Missing or unreadable states automatically show up in the validation checklist and fall back seamlessly to Dripsy 2.0.
 
 ---
 
 ## Project Architecture
 
-```
+```text
 WaterBuddy/
-  ├── main.py                     # Root entry point
-  ├── requirements.txt            # Package dependencies (Pillow, pystray)
-  ├── config.example.json         # Example configuration schema
-  ├── water_buddy/
-  │     ├── main.py               # App lifecycle, tray icon menu, countdown tracker
-  │     ├── ui/
-  │     │     ├── overlay.py      # Character animation loop, dragging, speech bubbles
-  │     │     └── settings.py     # Settings window UI & validation
-  │     ├── graphics/
-  │     │     ├── character.py    # Runtime procedural Pillow vector renderer
-  │     │     └── sprite_loader.py# Custom sprite / GIF frame extraction & keying
-  │     └── services/
-  │           ├── config.py       # Config JSON file management
-  │           ├── data.py         # Daily drink stats & streak calculator
-  │           └── startup.py      # Windows Run registry integration
-  └── assets/
-        ├── custom/               # Sample AI sprites & optimization tools
-        └── screenshots/          # Documentation images
+├── main.py                         # CLI launcher & asset exporter
+├── requirements.txt                # Pillow, pystray, PySide6
+├── config.example.json             # Complete v2.0 configuration schema
+├── water_buddy/
+│   ├── __init__.py                 # Package version (2.0.0)
+│   ├── main.py                     # Unified Qt-first / Tk-fallback orchestrator
+│   ├── graphics/
+│   │   ├── character.py            # Dripsy 2.0 procedural rig, tray icon & GIF exporter
+│   │   └── sprite_loader.py        # Async custom sprite loader & validation reports
+│   ├── ui/
+│   │   ├── theme.py                # Dark & Light QSS design system
+│   │   ├── widgets.py              # DripsyStage, HydrationRing, HistoryBarChart, Swatches
+│   │   ├── qt_overlay.py           # True-RGBA PySide6 overlay & glassmorphic reminder popup
+│   │   ├── control_center.py       # 5-tab Control Center v2.0
+│   │   ├── overlay.py              # Upgraded Tkinter fallback overlay
+│   │   └── settings.py             # Upgraded Tkinter fallback settings dialog
+│   └── services/
+│       ├── paths.py                # Cross-platform & frozen app-data paths
+│       ├── storage.py              # Thread-safe atomic fsync JsonStore + .bak recovery
+│       ├── config.py               # Schema defaults, validation & migration
+│       ├── data.py                 # Daily counts, event log, undo, streaks, CSV export
+│       ├── reminders.py            # Scheduling, quiet hours, pause expiry, pace & copy
+│       ├── sound.py                # Pure-Python droplet/chime/gentle WAV synthesizer
+│       ├── single_instance.py      # PID-aware single-instance lock
+│       ├── startup.py              # Windows Run registry enable/disable/inspect
+│       └── diagnostics.py          # Structured logging, event ring buffer & system summary
+└── tests/                          # Unit tests (isolated temp directories)
 ```
 
 ---
 
 ## Running Tests
 
-Water Buddy includes unit coverage for storage migration, safe JSON writes, stats, reminders, startup command construction, and sprite fallback behavior:
-
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-The tests use temporary directories for config and stats. They do not mutate your real Water Buddy data.
+All tests use temporary directories and never mutate your real Water Buddy configuration or stats.
 
 ---
 
 ## License
-This project is licensed under the MIT License - see the [`LICENSE`](LICENSE) file for details.
+
+This project is licensed under the MIT License — see [`LICENSE`](LICENSE) for details.
