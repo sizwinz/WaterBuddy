@@ -8,40 +8,70 @@ A redesigned, robust desktop hydration companion starring **Dripsy 2.0**: a cust
 
 ---
 
-## Screenshots
+## Screenshots & Live Demo
 
-### Reminder Overlay & Dashboard
-<p align="center">
-  <img src="assets/screenshots/reminder_popup.png" width="520" alt="Floating Reminder Popup and Dripsy 2.0 Overlay" />
-</p>
-
-<p align="center">
-  <img src="assets/screenshots/dashboard.png" width="780" alt="Control Center Dashboard" />
-</p>
-
-### Control Center Views
+### Floating Reminder Overlay (Light Demo & Dark Theme)
 <table>
   <tr>
-    <td align="center" width="50%">
-      <img src="assets/screenshots/mascot_studio.png" width="100%" alt="Mascot Studio" /><br />
-      <sub><strong>Mascot Studio</strong>: palettes, accessories, state previews, and custom sprites</sub>
+    <td align="center" width="46%">
+      <img src="assets/screenshots/dripsy_demo.gif" width="320" alt="Live Demo: Dripsy 2.0 Reminder Popup and Drinking Animation" /><br />
+      <sub><strong>Live Demo</strong>: slide-in reminder, click <code>+1 Glass</code>, drink &amp; celebrate</sub>
     </td>
-    <td align="center" width="50%">
-      <img src="assets/screenshots/schedule.png" width="100%" alt="Schedule and Reminders" /><br />
-      <sub><strong>Schedule &amp; Reminders</strong>: cadence, goals, quiet hours, and sounds</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="50%">
-      <img src="assets/screenshots/history.png" width="100%" alt="History and Analytics" /><br />
-      <sub><strong>History &amp; Analytics</strong>: 7 / 14 / 30-day trends, averages, and CSV export</sub>
-    </td>
-    <td align="center" width="50%">
-      <img src="assets/screenshots/diagnostics.png" width="100%" alt="System Diagnostics" /><br />
-      <sub><strong>System Diagnostics</strong>: data paths, startup status, and live log tail</sub>
+    <td align="center" width="54%">
+      <img src="assets/screenshots/reminder_popup.png" width="100%" alt="Floating Reminder Popup in Dark Theme" /><br />
+      <sub><strong>Dark Theme</strong>: true 32-bit RGBA translucent overlay with soft drop shadow</sub>
     </td>
   </tr>
 </table>
+
+### Control Center (Dark & Light Modes)
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/screenshots/dashboard.png" width="100%" alt="Dashboard (Dark Mode)" /><br />
+      <sub><strong>Dashboard (Dark)</strong>: progress ring, streaks, pace, quick actions &amp; log</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/screenshots/dashboard_light.png" width="100%" alt="Dashboard (Light Mode)" /><br />
+      <sub><strong>Dashboard (Light)</strong>: matching light theme with custom headphone accessory</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/screenshots/mascot_studio.png" width="100%" alt="Mascot Studio (Dark Mode)" /><br />
+      <sub><strong>Mascot Studio (Dark)</strong>: state preview chips, tummy fill &amp; palettes</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/screenshots/mascot_studio_light.jpg" width="100%" alt="Mascot Studio (Light Mode)" /><br />
+      <sub><strong>Mascot Studio (Light)</strong>: live accessory &amp; scale customization</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/screenshots/schedule.png" width="100%" alt="Schedule and Reminders (Dark Mode)" /><br />
+      <sub><strong>Schedule &amp; Reminders (Dark)</strong>: cadence, goals, quiet hours &amp; sounds</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/screenshots/schedule_light.jpg" width="100%" alt="Schedule and Reminders (Light Mode)" /><br />
+      <sub><strong>Schedule &amp; Reminders (Light)</strong>: sound picker &amp; startup integration</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/screenshots/history.png" width="100%" alt="History and Analytics (Dark Mode)" /><br />
+      <sub><strong>History &amp; Analytics (Dark)</strong>: 14-day trend, goal line &amp; CSV export</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/screenshots/history_light.png" width="100%" alt="History and Analytics (Light Mode)" /><br />
+      <sub><strong>History &amp; Analytics (Light)</strong>: 7 / 14 / 30-day trend view</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="assets/screenshots/diagnostics.png" width="760" alt="System Diagnostics" /><br />
+  <sub><strong>System Diagnostics</strong>: data paths, startup status, active runtime backend &amp; live log tail</sub>
+</p>
 
 ---
 
