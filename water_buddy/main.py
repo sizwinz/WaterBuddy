@@ -178,6 +178,9 @@ class WaterBuddyApp:
 
         from water_buddy.ui.qt_overlay import QtCharacterOverlay
         from water_buddy.ui.widgets import pil_to_qpixmap
+        from water_buddy.ui.win32_window import set_app_user_model_id
+
+        set_app_user_model_id()
 
         self.qt_app = QApplication.instance() or QApplication(sys.argv)
         self.qt_app.setQuitOnLastWindowClosed(False)
@@ -193,7 +196,14 @@ class WaterBuddyApp:
             quiet=self._in_quiet_hours(),
             accessory=self.cfg.get("character_accessory", "leaf"),
         )
-        self.qt_app.setWindowIcon(QIcon(pil_to_qpixmap(tray_img)))
+        self._has_brand_icon = False
+        for candidate in (self.paths.icon_path, self.paths.logo_path):
+            if candidate.exists():
+                self.qt_app.setWindowIcon(QIcon(str(candidate)))
+                self._has_brand_icon = True
+                break
+        if not self._has_brand_icon:
+            self.qt_app.setWindowIcon(QIcon(pil_to_qpixmap(tray_img)))
 
         self.overlay = QtCharacterOverlay(
             cfg=self.cfg,
@@ -608,7 +618,8 @@ class WaterBuddyApp:
                 )
                 icon = QIcon(pil_to_qpixmap(img))
                 self.tray_icon.setIcon(icon)
-                self.qt_app.setWindowIcon(icon)
+                if not getattr(self, "_has_brand_icon", False):
+                    self.qt_app.setWindowIcon(icon)
                 self._last_tray_sig = sig
         else:
             try:

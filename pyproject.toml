@@ -1,0 +1,21 @@
+[project]
+name = "water-buddy"
+version = "2.1.0"
+description = "Offline desktop hydration companion with procedural animated mascot and dual-theme Control Center."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+    "Pillow>=10.0.0",
+    "pystray>=0.19.5",
+    "PySide6>=6.5.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/sizwinz/WaterBuddy"
+Releases = "https://github.com/sizwinz/WaterBuddy/releases"
+Issues = "https://github.com/sizwinz/WaterBuddy/issues"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"

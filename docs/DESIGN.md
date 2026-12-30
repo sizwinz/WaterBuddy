@@ -1,6 +1,6 @@
 # Water Buddy v2 Design System
 
-Implemented on `master` (`aa3c9011` base) across [theme.py](water_buddy/ui/theme.py), [widgets.py](water_buddy/ui/widgets.py), [control_center.py](water_buddy/ui/control_center.py), [qt_overlay.py](water_buddy/ui/qt_overlay.py), [overlay.py](water_buddy/ui/overlay.py), and [settings.py](water_buddy/ui/settings.py).
+Implemented on `master` (`aa3c9011` base) across [theme.py](../water_buddy/ui/theme.py), [widgets.py](../water_buddy/ui/widgets.py), [control_center.py](../water_buddy/ui/control_center.py), [qt_overlay.py](../water_buddy/ui/qt_overlay.py), [overlay.py](../water_buddy/ui/overlay.py), and [settings.py](../water_buddy/ui/settings.py).
 
 ## Principles
 

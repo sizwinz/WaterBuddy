@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import Qt, QTime, QTimer
-from PySide6.QtGui import QCloseEvent, QColor, QFont
+from PySide6.QtGui import QCloseEvent, QColor, QFont, QIcon, QPixmap, QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -38,6 +38,7 @@ from water_buddy.graphics import character
 from water_buddy.graphics.sprite_loader import CORE_STATES, inspect_custom_sprites
 from water_buddy.services import sound as soundmod
 from water_buddy.ui.theme import ThemePalette, apply_tabular_figures, build_palette, build_stylesheet
+from water_buddy.ui.win32_window import apply_window_icon_win32, apply_window_titlebar_theme
 from water_buddy.ui.widgets import (
     ChevronComboBox,
     ColorSwatchButton,
@@ -263,6 +264,22 @@ class ControlCenterWindow(QMainWindow):
                 )
         if hasattr(self, "btn_theme"):
             self.btn_theme.setText("Light mode" if self._theme_mode == "dark" else "Dark mode")
+        self._sync_native_window_chrome()
+
+    def _sync_native_window_chrome(self) -> None:
+        if not self.isVisible():
+            return
+        caption_hex = self.pal.sidebar_bg if self.pal.mode == "light" else self.pal.bg
+        apply_window_titlebar_theme(
+            self,
+            caption_hex=caption_hex,
+            text_hex=self.pal.text,
+            border_hex=self.pal.border,
+            is_dark=(self.pal.mode == "dark"),
+        )
+        icon_candidate = getattr(self.app.paths, "icon_path", None)
+        if isinstance(icon_candidate, (str, Path)):
+            apply_window_icon_win32(self, icon_candidate)
 
     # ------------------------------------------------------------------
     # Layout setup
@@ -283,17 +300,37 @@ class ControlCenterWindow(QMainWindow):
         sl.setSpacing(4)
 
         brand_row = QHBoxLayout()
-        brand_row.setSpacing(8)
+        brand_row.setSpacing(10)
         brand_row.setContentsMargins(2, 0, 2, 14)
-        self.sidebar_mascot = DripsyStageWidget(
-            size=40,
-            color=self.selected_color,
-            accessory=self.selected_accessory,
-            hydration_ratio=0.65,
-            show_water_fill=False,
-            interactive_poke=True,
-        )
-        brand_row.addWidget(self.sidebar_mascot)
+        self.sidebar_mascot: DripsyStageWidget | None = None
+        logo_candidate = getattr(self.app.paths, "logo_path", None)
+        logo_file = Path(logo_candidate) if isinstance(logo_candidate, (str, Path)) else None
+        if logo_file is not None and logo_file.exists():
+            icon_candidate = getattr(self.app.paths, "icon_path", None)
+            if isinstance(icon_candidate, (str, Path)) and Path(icon_candidate).exists():
+                self.setWindowIcon(QIcon(str(icon_candidate)))
+            else:
+                self.setWindowIcon(QIcon(str(logo_file)))
+            self.sidebar_logo = QLabel()
+            dpr = max(1.0, min(2.0, self.devicePixelRatioF()))
+            px = int(round(36 * dpr))
+            pm = QPixmap(str(logo_file)).scaled(px, px, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            pm.setDevicePixelRatio(dpr)
+            self.sidebar_logo.setPixmap(pm)
+            self.sidebar_logo.setFixedSize(36, 36)
+            self.sidebar_logo.setAlignment(Qt.AlignCenter)
+            brand_row.addWidget(self.sidebar_logo)
+        else:
+            self.sidebar_logo = None
+            self.sidebar_mascot = DripsyStageWidget(
+                size=40,
+                color=self.selected_color,
+                accessory=self.selected_accessory,
+                hydration_ratio=0.65,
+                show_water_fill=False,
+                interactive_poke=True,
+            )
+            brand_row.addWidget(self.sidebar_mascot)
         brand_txt = QVBoxLayout()
         brand_txt.setSpacing(1)
         lbl_brand = QLabel("Water Buddy")
@@ -1306,7 +1343,10 @@ class ControlCenterWindow(QMainWindow):
         goal = max(1, int(self.app.cfg.get("daily_goal_glasses", 8)))
         ratio = min(1.0, self._today_count() / float(goal))
         show_fill = bool(self.app.cfg.get("show_hydration_in_mascot", True))
-        for stage in (self.sidebar_mascot, self.dash_mascot):
+        stages = [self.dash_mascot]
+        if self.sidebar_mascot is not None:
+            stages.append(self.sidebar_mascot)
+        for stage in stages:
             stage.set_appearance(
                 color=self.selected_color,
                 accessory=self.selected_accessory,
@@ -1367,7 +1407,8 @@ class ControlCenterWindow(QMainWindow):
                 self.today_events_list.addItem(f"{ts}   +{amt} ({amt * glass_ml} ml)   {lbl}")
 
         self.dash_mascot.set_appearance(hydration_ratio=min(1.0, today_count / float(goal)))
-        self.sidebar_mascot.set_appearance(hydration_ratio=min(1.0, today_count / float(goal)))
+        if self.sidebar_mascot is not None:
+            self.sidebar_mascot.set_appearance(hydration_ratio=min(1.0, today_count / float(goal)))
         self.update_countdown()
 
     def update_countdown(self) -> None:
@@ -1670,8 +1711,13 @@ class ControlCenterWindow(QMainWindow):
         self.timer.stop()
         self.dash_mascot.pause()
         self.studio_mascot.pause()
-        self.sidebar_mascot.pause()
+        if self.sidebar_mascot is not None:
+            self.sidebar_mascot.pause()
         self.close()
+
+    def showEvent(self, event: QShowEvent) -> None:
+        super().showEvent(event)
+        self._sync_native_window_chrome()
 
     def closeEvent(self, event: QCloseEvent) -> None:
         if not self._allow_close and getattr(self.app, "tray_available", False):
@@ -1681,5 +1727,6 @@ class ControlCenterWindow(QMainWindow):
         self.timer.stop()
         self.dash_mascot.pause()
         self.studio_mascot.pause()
-        self.sidebar_mascot.pause()
+        if self.sidebar_mascot is not None:
+            self.sidebar_mascot.pause()
         super().closeEvent(event)

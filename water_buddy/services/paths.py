@@ -85,6 +85,18 @@ class AppPaths:
     def root_main_path(self) -> Path:
         return self.repo_root / "main.py"
 
+    @property
+    def branding_dir(self) -> Path:
+        return self.repo_root / "assets" / "branding"
+
+    @property
+    def logo_path(self) -> Path:
+        return self.branding_dir / "logo.png"
+
+    @property
+    def icon_path(self) -> Path:
+        return self.branding_dir / "logo.ico"
+
     def ensure_dirs(self) -> None:
         self.config_dir.mkdir(parents=True, exist_ok=True)
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
