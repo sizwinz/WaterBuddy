@@ -90,6 +90,7 @@ class WaterBuddyApp:
         self._next_reminder_time: dt.datetime | None = None
         self._last_tray_sig: tuple[Any, ...] | None = None
         self._exiting = False
+        self._shutdown_requested = False
         self._tray_cleaned = False
         self.tray_available = False
 
@@ -141,7 +142,7 @@ class WaterBuddyApp:
     # ------------------------------------------------------------------
     def _install_signal_handlers(self) -> None:
         def _handle(_signum: int, _frame: Any) -> None:
-            self.quit_app()
+            self._shutdown_requested = True
 
         for sig in (signal.SIGINT, signal.SIGTERM):
             try:
@@ -290,7 +291,7 @@ class WaterBuddyApp:
                     lambda: self.tray_queue.put(self._toggle_pause),
                     checked=lambda _item: self.paused_today,
                 ),
-                pystray.MenuItem("Settings", lambda: self.tray_queue.put(self.open_settings)),
+                pystray.MenuItem("Settings", lambda: self.tray_queue.put(self.open_settings), default=True),
                 pystray.MenuItem("Quit", lambda: self.tray_queue.put(self.quit_app)),
             )
             icon_img = character.render_tray_icon(
@@ -306,7 +307,6 @@ class WaterBuddyApp:
                 icon_img,
                 "Water Buddy",
                 menu,
-                action=lambda _icon, _item: self.tray_queue.put(self.open_settings),
             )
             self.tray_thread = threading.Thread(target=self.tray_icon.run, name="WaterBuddyTray", daemon=True)
             self.tray_thread.start()
@@ -337,6 +337,9 @@ class WaterBuddyApp:
     # Heartbeat & Reminder scheduling (wall-clock safe!)
     # ------------------------------------------------------------------
     def _heartbeat(self) -> None:
+        if self._shutdown_requested and not self._exiting:
+            self.quit_app()
+            return
         now = dt.datetime.now()
         # Automatically clear pause when midnight passes
         pause_date = self.cfg.get("pause_until_date")

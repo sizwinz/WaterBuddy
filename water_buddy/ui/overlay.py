@@ -340,20 +340,24 @@ class ReminderPopup:
             _ACTIVE_POPUP.dismiss()
         _ACTIVE_POPUP = self
 
-        dark = cfg.get("theme_mode", "dark") != "light"
-        bg = "#162036" if dark else "#FFFFFF"
-        fg = "#F1F5F9" if dark else "#0F172A"
-        muted = "#94A3B8" if dark else "#475569"
-        accent = character.normalize_hex_color(cfg.get("character_color", "#4CC3F7"))
-        btn_sec_bg = "#24324F" if dark else "#E2E8F0"
-        btn_sec_fg = "#F1F5F9" if dark else "#0F172A"
+        from water_buddy.ui.theme import build_palette
+
+        pal = build_palette(cfg.get("theme_mode", "dark"), cfg.get("character_color", "#4CC3F7"))
+        bg = pal.card_bg
+        fg = pal.text
+        muted = pal.text_muted
+        accent = pal.accent
+        btn_sec_bg = pal.card_alt
+        btn_sec_fg = pal.text
+        btn_pri_bg = pal.primary_bg
+        btn_pri_fg = pal.primary_ink
 
         self.win = tk.Toplevel(root)
         self.win.overrideredirect(True)
         self.win.attributes("-topmost", True)
         self.win.configure(bg=bg)
 
-        w, h = 312, 186
+        w, h = 316, 178
         if anchor is not None:
             char_x, char_y, char_w, _char_h = anchor
         else:
@@ -366,44 +370,44 @@ class ReminderPopup:
         x, y = _clamp_pos(self.win, char_x - w + char_w // 2 + 40, char_y - h - 10, w, h)
         self.win.geometry(f"{w}x{h}+{x}+{y}")
 
-        frame = tk.Frame(self.win, bg=bg, highlightbackground=accent, highlightthickness=2)
-        frame.pack(fill="both", expand=True, padx=1, pady=1)
+        frame = tk.Frame(self.win, bg=bg, highlightbackground=pal.border_strong, highlightthickness=1)
+        frame.pack(fill="both", expand=True)
 
         goal = max(1, int(cfg.get("daily_goal_glasses", 8)))
         count_val = datamod.get_today_count() if today_count is None else int(today_count)
         streak_val = datamod.get_streak(goal) if streak is None else int(streak)
-        title_text = f"HYDRATION TIME  ·  {streak_val}d Streak" if streak_val > 0 else "HYDRATION TIME"
-        tk.Label(frame, text=title_text, bg=bg, fg=accent,
-                 font=("Segoe UI", 9, "bold")).pack(pady=(12, 4))
+        title_text = f"Hydration reminder / {streak_val}d streak" if streak_val > 0 else "Hydration reminder"
+        tk.Label(frame, text=title_text, bg=bg, fg=pal.success if streak_val > 0 else pal.text_muted,
+                 font=("Segoe UI", 9, "bold")).pack(pady=(14, 4), padx=16, anchor="w")
 
         tk.Label(frame, text=message, bg=bg, fg=fg,
-                 font=("Segoe UI", 11, "bold"), wraplength=276, justify="center").pack(pady=(2, 8), padx=12)
+                 font=("Segoe UI", 11, "bold"), wraplength=280, justify="left", anchor="w").pack(fill="x", pady=(0, 8), padx=16)
 
         pct = min(100, int(round((count_val / float(goal)) * 100)))
-        bar_canvas = tk.Canvas(frame, width=250, height=10, bg=bg, highlightthickness=0)
-        bar_canvas.pack(pady=(0, 4))
-        bar_canvas.create_rectangle(0, 0, 250, 10, fill=btn_sec_bg, width=0)
-        fill_w = int(250 * pct / 100.0)
+        bar_canvas = tk.Canvas(frame, width=282, height=6, bg=bg, highlightthickness=0)
+        bar_canvas.pack(pady=(0, 5), padx=16)
+        bar_canvas.create_rectangle(0, 0, 282, 6, fill=btn_sec_bg, width=0)
+        fill_w = int(282 * pct / 100.0)
         if fill_w > 0:
-            bar_canvas.create_rectangle(0, 0, fill_w, 10, fill=accent if pct < 100 else "#34D399", width=0)
+            bar_canvas.create_rectangle(0, 0, fill_w, 6, fill=accent if pct < 100 else pal.success, width=0)
 
         glass_ml = int(cfg.get("glass_ml", 250))
         bottle_ml = int(cfg.get("bottle_ml", 500))
         bottle_glasses = max(1, int(round(bottle_ml / max(1, glass_ml))))
-        tk.Label(frame, text=f"{count_val}/{goal} glasses ({count_val * glass_ml:,} ml)  ·  {pct}%",
-                 bg=bg, fg=muted, font=("Segoe UI", 8)).pack(pady=(0, 12))
+        tk.Label(frame, text=f"{count_val} of {goal} glasses ({count_val * glass_ml:,} ml)  /  {pct}%",
+                 bg=bg, fg=muted, font=("Segoe UI", 8), anchor="w").pack(fill="x", padx=16, pady=(0, 12))
 
         btn_frame = tk.Frame(frame, bg=bg)
-        btn_frame.pack(pady=(0, 10))
-        tk.Button(btn_frame, text="+1 Glass", bg=accent, fg="#07131E", relief="flat",
-                  font=("Segoe UI", 9, "bold"), padx=10, pady=5,
-                  command=lambda: self._handle(lambda: on_drink(1))).pack(side="left", padx=4)
+        btn_frame.pack(fill="x", padx=16, pady=(0, 12))
+        tk.Button(btn_frame, text="+1 Glass", bg=btn_pri_bg, fg=btn_pri_fg, relief="flat",
+                  font=("Segoe UI", 9, "bold"), padx=12, pady=5,
+                  command=lambda: self._handle(lambda: on_drink(1))).pack(side="left")
         tk.Button(btn_frame, text=f"+{bottle_glasses} Bottle", bg=btn_sec_bg, fg=btn_sec_fg, relief="flat",
-                  font=("Segoe UI", 9, "bold"), padx=10, pady=5,
-                  command=lambda: self._handle(lambda: on_drink(bottle_glasses))).pack(side="left", padx=4)
-        tk.Button(btn_frame, text="Snooze", bg=btn_sec_bg, fg=muted, relief="flat",
+                  font=("Segoe UI", 9, "bold"), padx=12, pady=5,
+                  command=lambda: self._handle(lambda: on_drink(bottle_glasses))).pack(side="left", padx=(8, 0))
+        tk.Button(btn_frame, text="Snooze", bg=bg, fg=muted, relief="flat",
                   font=("Segoe UI", 9), padx=10, pady=5,
-                  command=lambda: self._handle(on_snooze)).pack(side="left", padx=4)
+                  command=lambda: self._handle(on_snooze)).pack(side="right")
 
         auto_ms = max(15, int(cfg.get("auto_snooze_seconds", 120))) * 1000
         self._auto_job = self.win.after(auto_ms, lambda: self._handle(on_snooze))

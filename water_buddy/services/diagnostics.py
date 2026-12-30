@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import platform
 import sys
 from collections import deque
@@ -31,9 +32,13 @@ class Diagnostics:
     def configure_logging(self) -> logging.Logger:
         self.paths.ensure_dirs()
         self.logger.setLevel(logging.INFO)
-        target = str(self.paths.log_path)
-        if not any(getattr(h, "baseFilename", None) == target for h in self.logger.handlers):
-            handler = logging.FileHandler(target, encoding="utf-8")
+        target = os.path.normcase(os.path.abspath(str(self.paths.log_path)))
+        if not any(
+            os.path.normcase(os.path.abspath(base)) == target
+            for h in self.logger.handlers
+            if (base := getattr(h, "baseFilename", None))
+        ):
+            handler = logging.FileHandler(str(self.paths.log_path), encoding="utf-8")
             handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
             self.logger.addHandler(handler)
             self._handler = handler

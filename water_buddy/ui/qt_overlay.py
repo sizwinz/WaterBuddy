@@ -399,14 +399,14 @@ class QtReminderPopup(QWidget):
         card.setStyleSheet(
             f"QFrame#popup_card {{"
             f"  background-color: {pal.card_bg};"
-            f"  border: 1.5px solid {pal.accent};"
-            f"  border-radius: 16px;"
+            f"  border: 1px solid {pal.border_strong};"
+            f"  border-radius: 10px;"
             f"}}"
         )
         shadow = QGraphicsDropShadowEffect(card)
-        shadow.setBlurRadius(22)
-        shadow.setOffset(0, 6)
-        shadow.setColor(QColor(0, 0, 0, 120))
+        shadow.setBlurRadius(24)
+        shadow.setOffset(0, 8)
+        shadow.setColor(QColor(0, 0, 0, 140 if pal.mode == "dark" else 48))
         card.setGraphicsEffect(shadow)
 
         cl = QVBoxLayout(card)
@@ -416,16 +416,17 @@ class QtReminderPopup(QWidget):
         # Header row
         hdr = QHBoxLayout()
         hdr.setSpacing(8)
-        hdr.addWidget(_DropletBadge(pal.accent, 20))
+        hdr.addWidget(_DropletBadge(pal.accent, 18))
         lbl_head = QLabel(headline)
-        lbl_head.setStyleSheet(f"color: {pal.accent}; font-weight: 800; font-size: 9.5pt;")
+        lbl_head.setStyleSheet(f"color: {pal.text_muted}; font-weight: 600; font-size: 12px;")
         hdr.addWidget(lbl_head)
         hdr.addStretch()
         if streak > 0:
             pill = QLabel(f"{streak}d streak")
             pill.setStyleSheet(
-                f"background-color: {pal.card_alt}; color: {pal.warning};"
-                f"border-radius: 9px; padding: 2px 8px; font-size: 8pt; font-weight: 700;"
+                f"background-color: {pal.success_soft}; color: {pal.success};"
+                f"border: 1px solid {pal.border_strong}; border-radius: 4px;"
+                f"padding: 2px 7px; font-size: 11px; font-weight: 500;"
             )
             hdr.addWidget(pill)
         cl.addLayout(hdr)
@@ -433,7 +434,7 @@ class QtReminderPopup(QWidget):
         # Message
         lbl_msg = QLabel(message)
         lbl_msg.setWordWrap(True)
-        lbl_msg.setStyleSheet(f"color: {pal.text}; font-size: 11.5pt; font-weight: 700;")
+        lbl_msg.setStyleSheet(f"color: {pal.text}; font-size: 14px; font-weight: 600;")
         cl.addWidget(lbl_msg)
 
         # Hydration progress bar + stats
@@ -444,12 +445,12 @@ class QtReminderPopup(QWidget):
         bottle_glasses = max(1, int(round(bottle_ml / max(1, glass_ml))))
 
         prog_meta = QHBoxLayout()
-        lbl_cnt = QLabel(f"{today_count} / {goal} glasses ({today_count * glass_ml:,} ml)")
-        lbl_cnt.setStyleSheet(f"color: {pal.text_muted}; font-size: 8.8pt; font-weight: 600;")
+        lbl_cnt = QLabel(f"{today_count} of {goal} glasses ({today_count * glass_ml:,} ml)")
+        lbl_cnt.setStyleSheet(f"color: {pal.text_muted}; font-size: 12px;")
         prog_meta.addWidget(lbl_cnt)
         prog_meta.addStretch()
         lbl_pct = QLabel(f"{pct}%")
-        lbl_pct.setStyleSheet(f"color: {pal.accent}; font-size: 8.8pt; font-weight: 800;")
+        lbl_pct.setStyleSheet(f"color: {pal.success if pct >= 100 else pal.accent}; font-size: 12px; font-weight: 600;")
         prog_meta.addWidget(lbl_pct)
         cl.addLayout(prog_meta)
 
@@ -457,13 +458,18 @@ class QtReminderPopup(QWidget):
         pbar.setRange(0, 100)
         pbar.setValue(pct)
         pbar.setTextVisible(False)
-        pbar.setFixedHeight(8)
+        pbar.setFixedHeight(6)
+        if pct >= 100:
+            pbar.setStyleSheet(
+                f"QProgressBar {{ background-color: {pal.card_alt}; border: none; border-radius: 3px; }}"
+                f"QProgressBar::chunk {{ background-color: {pal.success}; border-radius: 3px; }}"
+            )
         cl.addWidget(pbar)
 
         # Buttons
         btns = QHBoxLayout()
         btns.setSpacing(8)
-        b_glass = QPushButton(f"+1 Glass")
+        b_glass = QPushButton("+1 Glass")
         b_glass.setProperty("class", "primary-btn")
         b_glass.setCursor(Qt.PointingHandCursor)
         b_glass.clicked.connect(lambda: self._finish(lambda: self._on_drink(1)))

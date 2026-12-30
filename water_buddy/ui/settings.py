@@ -1,4 +1,4 @@
-"""Tkinter fallback settings dialog (used only when PySide6 is unavailable)."""
+"""Tkinter fallback settings dialog styled with the neutral Water Buddy v2 theme."""
 from __future__ import annotations
 
 import datetime as dt
@@ -7,6 +7,7 @@ from tkinter import colorchooser, filedialog, messagebox
 
 from water_buddy.graphics import character
 from water_buddy.services import config as cfgmod
+from water_buddy.ui.theme import build_palette
 
 
 class SettingsWindow:
@@ -14,101 +15,220 @@ class SettingsWindow:
         self.cfg = dict(cfg)
         self.on_save = on_save
         self.on_test = on_test
+        pal = build_palette(cfg.get("theme_mode", "dark"), cfg.get("character_color", "#4CC3F7"))
+
         self.win = tk.Toplevel(root)
-        self.win.title("Water Buddy — Settings")
-        self.win.geometry("410x700")
+        self.win.title("Water Buddy - Settings")
+        self.win.geometry("420x700")
         self.win.attributes("-topmost", True)
         self.win.resizable(False, False)
+        self.win.configure(bg=pal.bg)
 
-        pad = {"padx": 14, "pady": 4}
+        card = tk.Frame(self.win, bg=pal.card_bg, highlightbackground=pal.border, highlightthickness=1)
+        card.pack(fill="both", expand=True, padx=14, pady=14)
 
-        tk.Label(self.win, text="Schedule & Goals", font=("Segoe UI", 10, "bold"), fg="#0284C7").pack(anchor="w", padx=14, pady=(10, 2))
+        pad = {"padx": 16, "pady": (7, 2)}
 
-        tk.Label(self.win, text="Reminder interval (minutes)", font=("Segoe UI", 9, "bold")).pack(anchor="w", **pad)
+        def label(text, size=9, weight="bold", color=pal.text):
+            return tk.Label(card, text=text, bg=pal.card_bg, fg=color, font=("Segoe UI", size, weight))
+
+        def spinbox(var, low, high, width=8):
+            return tk.Spinbox(
+                card,
+                from_=low,
+                to=high,
+                textvariable=var,
+                width=width,
+                bg=pal.input_bg,
+                fg=pal.text,
+                buttonbackground=pal.card_alt,
+                insertbackground=pal.text,
+                relief="flat",
+                highlightbackground=pal.border_strong,
+                highlightthickness=1,
+            )
+
+        def checkbox(text, var):
+            return tk.Checkbutton(
+                card,
+                text=text,
+                variable=var,
+                bg=pal.card_bg,
+                fg=pal.text,
+                activebackground=pal.card_bg,
+                activeforeground=pal.text,
+                selectcolor=pal.input_bg,
+                highlightthickness=0,
+                justify="left",
+            )
+
+        label("Schedule and goals", size=10, color=pal.accent).pack(anchor="w", padx=16, pady=(12, 2))
+
+        label("Reminder interval (minutes)").pack(anchor="w", **pad)
         self.interval_var = tk.IntVar(value=cfg.get("interval_minutes", 45))
-        tk.Spinbox(self.win, from_=1, to=240, textvariable=self.interval_var, width=8).pack(anchor="w", padx=14)
+        spinbox(self.interval_var, 1, 240).pack(anchor="w", padx=16)
 
-        tk.Label(self.win, text="Snooze length (minutes)", font=("Segoe UI", 9, "bold")).pack(anchor="w", **pad)
+        label("Snooze length (minutes)").pack(anchor="w", **pad)
         self.snooze_var = tk.IntVar(value=cfg.get("snooze_minutes", 10))
-        tk.Spinbox(self.win, from_=1, to=60, textvariable=self.snooze_var, width=8).pack(anchor="w", padx=14)
+        spinbox(self.snooze_var, 1, 60).pack(anchor="w", padx=16)
 
-        tk.Label(self.win, text="Daily goal (glasses)", font=("Segoe UI", 9, "bold")).pack(anchor="w", **pad)
+        label("Daily goal (glasses)").pack(anchor="w", **pad)
         self.goal_var = tk.IntVar(value=cfg.get("daily_goal_glasses", 8))
-        tk.Spinbox(self.win, from_=1, to=50, textvariable=self.goal_var, width=8).pack(anchor="w", padx=14)
+        spinbox(self.goal_var, 1, 50).pack(anchor="w", padx=16)
 
         self.sound_var = tk.BooleanVar(value=bool(cfg.get("sound_enabled", True)))
-        tk.Checkbutton(self.win, text="Play sound with reminder", variable=self.sound_var).pack(anchor="w", **pad)
+        checkbox("Play sound with reminder", self.sound_var).pack(anchor="w", padx=14, pady=(8, 2))
 
         self.startup_var = tk.BooleanVar(value=bool(cfg.get("start_with_windows", True)))
-        tk.Checkbutton(self.win, text="Start with Windows", variable=self.startup_var).pack(anchor="w", **pad)
+        checkbox("Start with Windows", self.startup_var).pack(anchor="w", padx=14, pady=2)
 
         self.quiet_var = tk.BooleanVar(value=bool(cfg.get("quiet_hours_enabled", True)))
-        tk.Checkbutton(self.win, text="Enable quiet hours (no reminders)", variable=self.quiet_var).pack(anchor="w", **pad)
+        checkbox("Enable quiet hours (no reminders)", self.quiet_var).pack(anchor="w", padx=14, pady=2)
 
-        qh_frame = tk.Frame(self.win)
-        qh_frame.pack(anchor="w", padx=14)
-        tk.Label(qh_frame, text="From").pack(side="left")
+        qh_frame = tk.Frame(card, bg=pal.card_bg)
+        qh_frame.pack(anchor="w", padx=16, pady=(4, 0))
+        tk.Label(qh_frame, text="From", bg=pal.card_bg, fg=pal.text_muted).pack(side="left")
         self.quiet_start_var = tk.StringVar(value=cfg.get("quiet_hours_start", "23:00"))
-        tk.Entry(qh_frame, textvariable=self.quiet_start_var, width=6).pack(side="left", padx=4)
-        tk.Label(qh_frame, text="To").pack(side="left")
+        tk.Entry(
+            qh_frame,
+            textvariable=self.quiet_start_var,
+            width=7,
+            bg=pal.input_bg,
+            fg=pal.text,
+            insertbackground=pal.text,
+            relief="flat",
+            highlightbackground=pal.border_strong,
+            highlightthickness=1,
+        ).pack(side="left", padx=6)
+        tk.Label(qh_frame, text="to", bg=pal.card_bg, fg=pal.text_muted).pack(side="left")
         self.quiet_end_var = tk.StringVar(value=cfg.get("quiet_hours_end", "07:00"))
-        tk.Entry(qh_frame, textvariable=self.quiet_end_var, width=6).pack(side="left", padx=4)
-        tk.Label(self.win, text="(24h format, e.g. 23:00)", fg="#64748B", font=("Segoe UI", 8)).pack(anchor="w", padx=14)
+        tk.Entry(
+            qh_frame,
+            textvariable=self.quiet_end_var,
+            width=7,
+            bg=pal.input_bg,
+            fg=pal.text,
+            insertbackground=pal.text,
+            relief="flat",
+            highlightbackground=pal.border_strong,
+            highlightthickness=1,
+        ).pack(side="left", padx=6)
+        label("24-hour format (e.g., 23:00)", size=8, weight="normal", color=pal.text_dim).pack(anchor="w", padx=16, pady=(2, 6))
 
-        tk.Frame(self.win, height=1, bg="#dddddd").pack(fill="x", padx=14, pady=8)
+        tk.Frame(card, height=1, bg=pal.border).pack(fill="x", padx=16, pady=8)
 
-        tk.Label(self.win, text="Mascot & Display Mode", font=("Segoe UI", 10, "bold"), fg="#0284C7").pack(anchor="w", **pad)
+        label("Mascot and display", size=10, color=pal.accent).pack(anchor="w", padx=16, pady=(2, 2))
         self.pet_mode_var = tk.BooleanVar(value=(cfg.get("overlay_mode") == "desktop_pet"))
-        tk.Checkbutton(
-            self.win,
-            text="Always-on-top Desktop Pet (stay visible)\n[Uncheck for Slide-in only on reminder]",
-            variable=self.pet_mode_var,
-            justify="left",
-        ).pack(anchor="w", **pad)
+        checkbox(
+            "Always-on-top Desktop Pet\n(unchecked: slide-in on reminder only)",
+            self.pet_mode_var,
+        ).pack(anchor="w", padx=14, pady=4)
 
-        tk.Label(self.win, text="Accessory", font=("Segoe UI", 9, "bold")).pack(anchor="w", **pad)
+        label("Accessory").pack(anchor="w", **pad)
         self.accessory_var = tk.StringVar(value=cfg.get("character_accessory", "leaf"))
         acc_options = [aid for aid, _ in character.ACCESSORIES]
-        tk.OptionMenu(self.win, self.accessory_var, *acc_options).pack(anchor="w", padx=14)
+        opt = tk.OptionMenu(card, self.accessory_var, *acc_options)
+        opt.configure(bg=pal.input_bg, fg=pal.text, activebackground=pal.card_alt, activeforeground=pal.text, highlightthickness=1, highlightbackground=pal.border_strong, relief="flat")
+        opt["menu"].configure(bg=pal.card_bg, fg=pal.text)
+        opt.pack(anchor="w", padx=16)
 
-        tk.Label(self.win, text="Character Source", font=("Segoe UI", 9, "bold")).pack(anchor="w", **pad)
-        source_frame = tk.Frame(self.win)
+        label("Character source").pack(anchor="w", **pad)
+        source_frame = tk.Frame(card, bg=pal.card_bg)
         source_frame.pack(anchor="w", padx=14)
         self.source_var = tk.StringVar(value=cfg.get("character_source", "default"))
-        tk.Radiobutton(source_frame, text="Dripsy 2.0", variable=self.source_var, value="default").pack(side="left")
-        tk.Radiobutton(source_frame, text="Custom Sprites", variable=self.source_var, value="custom").pack(side="left", padx=8)
+        for text, val in (("Dripsy 2.0", "default"), ("Custom sprites", "custom")):
+            tk.Radiobutton(
+                source_frame,
+                text=text,
+                variable=self.source_var,
+                value=val,
+                bg=pal.card_bg,
+                fg=pal.text,
+                activebackground=pal.card_bg,
+                activeforeground=pal.text,
+                selectcolor=pal.input_bg,
+                highlightthickness=0,
+            ).pack(side="left", padx=(0, 10))
 
-        path_frame = tk.Frame(self.win)
-        path_frame.pack(anchor="w", padx=14, pady=2)
-        tk.Label(path_frame, text="Folder:").pack(side="left")
+        path_frame = tk.Frame(card, bg=pal.card_bg)
+        path_frame.pack(fill="x", padx=16, pady=(4, 2))
         self.custom_path_var = tk.StringVar(value=cfg.get("custom_sprites_path", "assets/custom"))
-        tk.Entry(path_frame, textvariable=self.custom_path_var, width=22).pack(side="left", padx=4)
-        tk.Button(path_frame, text="Browse...", command=self._browse_folder, padx=4).pack(side="left")
+        tk.Entry(
+            path_frame,
+            textvariable=self.custom_path_var,
+            bg=pal.input_bg,
+            fg=pal.text,
+            insertbackground=pal.text,
+            relief="flat",
+            highlightbackground=pal.border_strong,
+            highlightthickness=1,
+        ).pack(side="left", fill="x", expand=True)
+        tk.Button(
+            path_frame,
+            text="Browse",
+            bg=pal.card_alt,
+            fg=pal.text,
+            relief="flat",
+            padx=10,
+            pady=3,
+            command=self._browse_folder,
+        ).pack(side="left", padx=(6, 0))
 
-        tk.Label(self.win, text="Slide-in Speed (px/step)", font=("Segoe UI", 9)).pack(anchor="w", **pad)
+        label("Slide-in speed (px/step)").pack(anchor="w", **pad)
         self.speed_var = tk.IntVar(value=cfg.get("slide_speed", 15))
-        tk.Spinbox(self.win, from_=5, to=60, textvariable=self.speed_var, width=6).pack(anchor="w", padx=14)
+        spinbox(self.speed_var, 5, 60).pack(anchor="w", padx=16)
 
-        tk.Label(self.win, text="Mascot Color", font=("Segoe UI", 9, "bold")).pack(anchor="w", **pad)
-        color_frame = tk.Frame(self.win)
-        color_frame.pack(anchor="w", padx=14)
+        label("Mascot color").pack(anchor="w", **pad)
+        color_frame = tk.Frame(card, bg=pal.card_bg)
+        color_frame.pack(anchor="w", padx=16, pady=(2, 6))
         self.color_var = tk.StringVar(value=character.normalize_hex_color(cfg.get("character_color", "#4CC3F7")))
-        self.color_preview = tk.Label(color_frame, bg=self.color_var.get(), width=4)
+        self.color_preview = tk.Label(
+            color_frame,
+            bg=self.color_var.get(),
+            width=4,
+            highlightbackground=pal.border_strong,
+            highlightthickness=1,
+        )
         self.color_preview.pack(side="left")
-        tk.Button(color_frame, text="Choose...", command=self._choose_color).pack(side="left", padx=8)
+        tk.Button(
+            color_frame,
+            text="Choose",
+            bg=pal.card_alt,
+            fg=pal.text,
+            relief="flat",
+            padx=10,
+            pady=3,
+            command=self._choose_color,
+        ).pack(side="left", padx=8)
 
+        actions = tk.Frame(card, bg=pal.card_bg)
+        actions.pack(fill="x", padx=16, pady=(14, 14))
         if self.on_test:
             tk.Button(
-                self.win, text="Test Reminder & Animation", bg="#F59E0B", fg="white",
-                font=("Segoe UI", 10, "bold"), padx=16, pady=6, relief="flat",
+                actions,
+                text="Test reminder",
+                bg=pal.card_alt,
+                fg=pal.text,
+                font=("Segoe UI", 9, "bold"),
+                padx=14,
+                pady=6,
+                relief="flat",
+                highlightbackground=pal.border_strong,
+                highlightthickness=1,
                 command=self._test_preview,
-            ).pack(pady=(14, 4))
+            ).pack(side="left")
 
         tk.Button(
-            self.win, text="Save Settings", bg="#0284C7", fg="white",
-            font=("Segoe UI", 10, "bold"), padx=20, pady=6, relief="flat",
+            actions,
+            text="Save settings",
+            bg=pal.primary_bg,
+            fg=pal.primary_ink,
+            font=("Segoe UI", 9, "bold"),
+            padx=18,
+            pady=6,
+            relief="flat",
             command=self._save,
-        ).pack(pady=(6, 16))
+        ).pack(side="right")
 
     def _browse_folder(self) -> None:
         folder = filedialog.askdirectory(initialdir=self.custom_path_var.get())

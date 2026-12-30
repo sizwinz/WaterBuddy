@@ -88,10 +88,10 @@ class ConfigStore:
         cfg["bottle_ml"] = _bounded_int(cfg.get("bottle_ml"), DEFAULTS["bottle_ml"], 100, 2000)
         cfg["slide_speed"] = _bounded_int(cfg.get("slide_speed"), DEFAULTS["slide_speed"], 5, 60)
         cfg["character_scale"] = _bounded_float(cfg.get("character_scale"), DEFAULTS["character_scale"], 0.5, 3.0)
-        cfg["sound_enabled"] = bool(cfg.get("sound_enabled"))
+        cfg["sound_enabled"] = _parse_bool(cfg.get("sound_enabled"), DEFAULTS["sound_enabled"])
         cfg["sound_style"] = cfg.get("sound_style") if cfg.get("sound_style") in VALID_SOUND_STYLES else DEFAULTS["sound_style"]
-        cfg["start_with_windows"] = bool(cfg.get("start_with_windows"))
-        cfg["quiet_hours_enabled"] = bool(cfg.get("quiet_hours_enabled"))
+        cfg["start_with_windows"] = _parse_bool(cfg.get("start_with_windows"), DEFAULTS["start_with_windows"])
+        cfg["quiet_hours_enabled"] = _parse_bool(cfg.get("quiet_hours_enabled"), DEFAULTS["quiet_hours_enabled"])
         cfg["quiet_hours_start"] = _time_or_default(cfg.get("quiet_hours_start"), DEFAULTS["quiet_hours_start"])
         cfg["quiet_hours_end"] = _time_or_default(cfg.get("quiet_hours_end"), DEFAULTS["quiet_hours_end"])
         cfg["pause_until_date"] = _date_or_none(cfg.get("pause_until_date"))
@@ -100,8 +100,8 @@ class ConfigStore:
         cfg["overlay_mode"] = cfg.get("overlay_mode") if cfg.get("overlay_mode") in VALID_OVERLAY_MODES else DEFAULTS["overlay_mode"]
         cfg["character_source"] = cfg.get("character_source") if cfg.get("character_source") in VALID_SOURCES else DEFAULTS["character_source"]
         cfg["character_accessory"] = cfg.get("character_accessory") if cfg.get("character_accessory") in ACCESSORY_IDS else DEFAULTS["character_accessory"]
-        cfg["show_hydration_in_mascot"] = bool(cfg.get("show_hydration_in_mascot"))
-        cfg["show_speech_bubble_in_overlay"] = bool(cfg.get("show_speech_bubble_in_overlay"))
+        cfg["show_hydration_in_mascot"] = _parse_bool(cfg.get("show_hydration_in_mascot"), DEFAULTS["show_hydration_in_mascot"])
+        cfg["show_speech_bubble_in_overlay"] = _parse_bool(cfg.get("show_speech_bubble_in_overlay"), DEFAULTS["show_speech_bubble_in_overlay"])
         cfg["custom_sprites_path"] = str(cfg.get("custom_sprites_path") or DEFAULTS["custom_sprites_path"])
         cfg["character_color"] = normalize_hex_color(cfg.get("character_color"), DEFAULTS["character_color"])
         cfg["character_x"] = _optional_int(cfg.get("character_x"))
@@ -109,6 +109,21 @@ class ConfigStore:
         cfg["theme_mode"] = cfg.get("theme_mode") if cfg.get("theme_mode") in VALID_THEMES else DEFAULTS["theme_mode"]
         cfg["ui_backend"] = cfg.get("ui_backend") if cfg.get("ui_backend") in VALID_UI_BACKENDS else DEFAULTS["ui_backend"]
         return cfg
+
+
+def _parse_bool(value: Any, default: bool) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in {"true", "1", "yes", "on"}:
+            return True
+        if lowered in {"false", "0", "no", "off"}:
+            return False
+        return default
+    if isinstance(value, (int, float)):
+        return bool(value)
+    return default
 
 
 def _bounded_int(value: Any, default: int, minimum: int, maximum: int) -> int:

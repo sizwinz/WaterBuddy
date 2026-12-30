@@ -51,16 +51,17 @@ class TestControlCenterUI(unittest.TestCase):
         mock_app.ui_backend = "qt"
         mock_app._in_quiet_hours.return_value = False
         mock_app.startup_status = mock.MagicMock()
+        mock_app.startup_status.state = "enabled"
         mock_app.startup_status.message = "dummy startup"
         mock_app.diagnostics = mock.MagicMock()
         mock_app.diagnostics.recent_events.return_value = []
         mock_app.diagnostics.read_log_tail.return_value = []
         mock_app.reminders = mock.MagicMock()
         mock_app.reminders.status_label.return_value = "Next Reminder in: 14m 20s"
-        mock_app.reminders.get_pace_status.return_value = ("On track", "ok")
+        mock_app.reminders.get_pace_status.return_value = ("On track", "track")
 
         win = ControlCenterWindow(mock_app)
-        
+
         self.assertEqual(win.spin_interval.value(), 45)
         self.assertEqual(win.spin_snooze.value(), 10)
         self.assertEqual(win.spin_goal.value(), 8)
@@ -69,14 +70,32 @@ class TestControlCenterUI(unittest.TestCase):
         self.assertTrue(win.chk_quiet.isChecked())
         self.assertEqual(win.txt_quiet_start.text(), "23:00")
         self.assertEqual(win.txt_quiet_end.text(), "07:00")
-        
-        # Test tab switching
+
+        # Verify toggle switch controls quiet hours fields
+        win.chk_quiet.setChecked(False)
+        self.assertFalse(win.qh_container.isEnabled())
+        win.chk_quiet.setChecked(True)
+        self.assertTrue(win.qh_container.isEnabled())
+
+        # Test tab switching and segmented range selector
         win.switch_tab(1)
         self.assertEqual(win.stack.currentIndex(), 1)
         win.switch_tab(2)
         self.assertEqual(win.stack.currentIndex(), 2)
+        win.switch_tab(3)
+        win._set_history_range(14)
+        self.assertEqual(win.range_segmented.current_data(), 14)
 
-        # Cleanup
+        # Verify HTML escaping in diagnostics viewer
+        mock_app.diagnostics.read_log_tail.return_value = ["<img src=x onerror=alert(1)>"]
+        win.switch_tab(4)
+        self.assertIn("<img src=x onerror=alert(1)>", win.diagnostics_browser.toPlainText())
+
+        # Verify theme toggle preserves light/dark custom palette switching
+        win._toggle_theme()
+        self.assertEqual(win.pal.mode, "light")
+        self.assertEqual(win.btn_theme.text(), "Dark mode")
+
         win.close()
 
 

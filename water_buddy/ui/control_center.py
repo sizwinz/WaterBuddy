@@ -1,20 +1,20 @@
-"""Water Buddy v2.0 — Modern PySide6 Control Center."""
+"""Water Buddy v2.0 - PySide6 Control Center."""
 from __future__ import annotations
 
 import datetime as dt
+import html
 import os
 import subprocess
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QSize, Qt, QTime, QTimer
-from PySide6.QtGui import QColor, QCloseEvent
+from PySide6.QtCore import Qt, QTime, QTimer
+from PySide6.QtGui import QCloseEvent, QColor, QFont
 from PySide6.QtWidgets import (
     QApplication,
-    QCheckBox,
+    QButtonGroup,
     QColorDialog,
-    QComboBox,
     QFileDialog,
     QFrame,
     QGridLayout,
@@ -27,10 +27,8 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSlider,
-    QSpinBox,
     QStackedWidget,
     QTextBrowser,
-    QTimeEdit,
     QVBoxLayout,
     QWidget,
 )
@@ -39,12 +37,19 @@ from water_buddy import __version__
 from water_buddy.graphics import character
 from water_buddy.graphics.sprite_loader import CORE_STATES, inspect_custom_sprites
 from water_buddy.services import sound as soundmod
-from water_buddy.ui.theme import ThemePalette, build_palette, build_stylesheet
+from water_buddy.ui.theme import ThemePalette, apply_tabular_figures, build_palette, build_stylesheet
 from water_buddy.ui.widgets import (
+    ChevronComboBox,
     ColorSwatchButton,
     DripsyStageWidget,
     HistoryBarChartWidget,
     HydrationRingWidget,
+    NavButton,
+    SegmentedControl,
+    StatusPill,
+    StepperSpinBox,
+    StepperTimeEdit,
+    ToggleSwitch,
 )
 
 if TYPE_CHECKING:
@@ -57,13 +62,27 @@ def _make_card(class_name: str = "card") -> QFrame:
     return card
 
 
+def _h_rule() -> QFrame:
+    line = QFrame()
+    line.setObjectName("h_rule")
+    line.setFrameShape(QFrame.HLine)
+    return line
+
+
+def _v_rule() -> QFrame:
+    line = QFrame()
+    line.setObjectName("v_rule")
+    line.setFrameShape(QFrame.VLine)
+    return line
+
+
 def _make_scroll_page() -> tuple[QScrollArea, QVBoxLayout]:
     scroll = QScrollArea()
     scroll.setWidgetResizable(True)
     scroll.setFrameShape(QFrame.NoFrame)
     inner = QWidget()
     layout = QVBoxLayout(inner)
-    layout.setContentsMargins(28, 24, 28, 28)
+    layout.setContentsMargins(28, 24, 28, 24)
     layout.setSpacing(16)
     scroll.setWidget(inner)
     return scroll, layout
@@ -94,9 +113,16 @@ class ControlCenterWindow(QMainWindow):
         self.pal: ThemePalette = build_palette(self._theme_mode, self.selected_color)
         self._history_days = 7
 
-        self.setWindowTitle(f"Water Buddy v{__version__} — Control Center")
-        self.setMinimumSize(880, 620)
-        self.resize(940, 670)
+        self._nav_buttons: list[NavButton] = []
+        self._toggles: list[ToggleSwitch] = []
+        self._pills: list[StatusPill] = []
+        self._chevron_controls: list[Any] = []
+        self._swatch_buttons: list[ColorSwatchButton] = []
+        self._sprite_pills: dict[str, StatusPill] = {}
+
+        self.setWindowTitle(f"Water Buddy v{__version__} - Control Center")
+        self.setMinimumSize(900, 620)
+        self.resize(960, 680)
 
         self._setup_ui()
         self._apply_theme()
@@ -143,6 +169,42 @@ class ControlCenterWindow(QMainWindow):
         from water_buddy.services import data as datamod
         return datamod.get_history(days)
 
+    def _tabular_font(self, pixel_size: int, weight: QFont.Weight = QFont.DemiBold) -> QFont:
+        font = apply_tabular_figures(QFont(self.pal.ui_font))
+        font.setPixelSize(pixel_size)
+        font.setWeight(weight)
+        return font
+
+    def _register_toggle(self, text: str) -> ToggleSwitch:
+        toggle = ToggleSwitch(text)
+        self._toggles.append(toggle)
+        return toggle
+
+    def _register_pill(self, text: str = "", tone: str = "neutral") -> StatusPill:
+        pill = StatusPill(text, tone)
+        self._pills.append(pill)
+        return pill
+
+    def _make_spinbox(self, low: int, high: int, suffix: str = "", step: int = 1) -> StepperSpinBox:
+        box = StepperSpinBox()
+        box.setRange(low, high)
+        box.setSingleStep(step)
+        if suffix:
+            box.setSuffix(suffix)
+        self._chevron_controls.append(box)
+        return box
+
+    def _make_combobox(self) -> ChevronComboBox:
+        combo = ChevronComboBox()
+        self._chevron_controls.append(combo)
+        return combo
+
+    def _make_time_edit(self) -> StepperTimeEdit:
+        te = StepperTimeEdit()
+        te.setDisplayFormat("HH:mm")
+        self._chevron_controls.append(te)
+        return te
+
     def _dispatch(self, fn) -> None:
         if hasattr(self.app, "root") and self.app.root is not None:
             self.app.root.after(0, fn)
@@ -163,14 +225,44 @@ class ControlCenterWindow(QMainWindow):
     def _apply_theme(self) -> None:
         self.pal = build_palette(self._theme_mode, self.selected_color)
         self.setStyleSheet(build_stylesheet(self.pal))
+
+        for btn in self._nav_buttons:
+            btn.set_theme_colors(self.pal.text, self.pal.text_dim, self.pal.sidebar_bg, self.pal.card_alt)
+        for toggle in self._toggles:
+            toggle.apply_palette(self.pal)
+        for pill in self._pills:
+            pill.apply_palette(self.pal)
+        for ctrl in self._chevron_controls:
+            ctrl.set_chevron_color(self.pal.text_muted)
+        for sw in self._swatch_buttons:
+            sw.set_ring_color(self.pal.text)
+
         if hasattr(self, "ring"):
-            self.ring.set_theme_colors(self.pal.accent, self.pal.border, self.pal.text, self.pal.text_muted)
-        if hasattr(self, "dash_chart"):
-            self.dash_chart.set_theme_colors(self.pal.accent, self.pal.border, self.pal.text_muted)
-        if hasattr(self, "full_chart"):
-            self.full_chart.set_theme_colors(self.pal.accent, self.pal.border, self.pal.text_muted)
+            self.ring.set_theme_colors(
+                self.pal.accent,
+                self.pal.card_alt,
+                self.pal.text,
+                self.pal.text_dim,
+                self.pal.success,
+            )
+        chart_grid = "#EAEAEF" if self.pal.mode == "light" else "#1E1E22"
+        chart_below = "#D8D8DF" if self.pal.mode == "light" else "#2B2B31"
+        chart_goal_line = "#A1A1AA" if self.pal.mode == "light" else "#565660"
+        for chart_attr in ("dash_chart", "full_chart"):
+            chart = getattr(self, chart_attr, None)
+            if chart is not None:
+                chart.set_theme_colors(
+                    accent=self.pal.accent,
+                    track=chart_below,
+                    text=self.pal.text_dim,
+                    grid=chart_grid,
+                    text_hi=self.pal.text,
+                    goal_met=self.pal.success,
+                    baseline=self.pal.border_strong,
+                    goal_line=chart_goal_line,
+                )
         if hasattr(self, "btn_theme"):
-            self.btn_theme.setText("Light Mode" if self._theme_mode == "dark" else "Dark Mode")
+            self.btn_theme.setText("Light mode" if self._theme_mode == "dark" else "Dark mode")
 
     # ------------------------------------------------------------------
     # Layout setup
@@ -185,16 +277,16 @@ class ControlCenterWindow(QMainWindow):
         # ---- Sidebar ----
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(210)
+        sidebar.setFixedWidth(212)
         sl = QVBoxLayout(sidebar)
-        sl.setContentsMargins(10, 18, 10, 14)
-        sl.setSpacing(8)
+        sl.setContentsMargins(12, 16, 12, 14)
+        sl.setSpacing(4)
 
         brand_row = QHBoxLayout()
         brand_row.setSpacing(8)
-        brand_row.setContentsMargins(6, 0, 4, 8)
+        brand_row.setContentsMargins(2, 0, 2, 14)
         self.sidebar_mascot = DripsyStageWidget(
-            size=44,
+            size=40,
             color=self.selected_color,
             accessory=self.selected_accessory,
             hydration_ratio=0.65,
@@ -203,43 +295,46 @@ class ControlCenterWindow(QMainWindow):
         )
         brand_row.addWidget(self.sidebar_mascot)
         brand_txt = QVBoxLayout()
-        brand_txt.setSpacing(0)
+        brand_txt.setSpacing(1)
         lbl_brand = QLabel("Water Buddy")
         lbl_brand.setObjectName("brand_title")
-        lbl_ver = QLabel(f"v{__version__} · {self.app.cfg.get('character_name', 'Dripsy')}")
-        lbl_ver.setObjectName("brand_sub")
-        self.lbl_brand_sub = lbl_ver
+        self.lbl_brand_sub = QLabel(f"v{__version__} / {self.app.cfg.get('character_name', 'Dripsy')}")
+        self.lbl_brand_sub.setObjectName("brand_sub")
         brand_txt.addWidget(lbl_brand)
-        brand_txt.addWidget(lbl_ver)
+        brand_txt.addWidget(self.lbl_brand_sub)
         brand_row.addLayout(brand_txt)
         brand_row.addStretch()
         sl.addLayout(brand_row)
 
-        self.nav_list = QListWidget()
-        self.nav_list.setObjectName("nav_list")
-        self.nav_list.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.nav_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.nav_list.addItems([
-            "Dashboard",
-            "Schedule",
-            "Mascot Studio",
-            "History",
-            "Diagnostics",
-        ])
-        self.nav_list.setMinimumHeight(315)
-        self.nav_list.setCurrentRow(0)
-        self.nav_list.currentRowChanged.connect(self.switch_tab)
-        sl.addWidget(self.nav_list)
+        self.nav_group = QButtonGroup(self)
+        self.nav_group.setExclusive(True)
+        nav_items = [
+            ("Dashboard", "dashboard"),
+            ("Schedule", "schedule"),
+            ("Mascot Studio", "mascot"),
+            ("History", "history"),
+            ("Diagnostics", "diagnostics"),
+        ]
+        for idx, (label, icon_name) in enumerate(nav_items):
+            btn = NavButton(label, icon_name)
+            self.nav_group.addButton(btn, idx)
+            self._nav_buttons.append(btn)
+            sl.addWidget(btn)
+
+        self._nav_buttons[0].setChecked(True)
+        self.nav_group.idClicked.connect(self.switch_tab)
 
         sl.addStretch()
+        sl.addWidget(_h_rule())
+        sl.addSpacing(8)
 
-        self.btn_theme = QPushButton("Light Mode")
+        self.btn_theme = QPushButton("Light mode")
         self.btn_theme.setProperty("class", "secondary-btn")
         self.btn_theme.setCursor(Qt.PointingHandCursor)
         self.btn_theme.clicked.connect(self._toggle_theme)
         sl.addWidget(self.btn_theme)
 
-        btn_quit = QPushButton("Quit App")
+        btn_quit = QPushButton("Quit app")
         btn_quit.setProperty("class", "ghost-btn")
         btn_quit.setCursor(Qt.PointingHandCursor)
         btn_quit.clicked.connect(self._confirm_quit)
@@ -275,6 +370,8 @@ class ControlCenterWindow(QMainWindow):
 
     def switch_tab(self, index: int) -> None:
         self.stack.setCurrentIndex(index)
+        if 0 <= index < len(self._nav_buttons):
+            self._nav_buttons[index].setChecked(True)
         if index == 0:
             self.update_dashboard()
         elif index == 2:
@@ -290,13 +387,12 @@ class ControlCenterWindow(QMainWindow):
     def _create_dashboard_tab(self) -> QWidget:
         scroll, layout = _make_scroll_page()
 
-        # Header row
         hdr = QHBoxLayout()
         title_col = QVBoxLayout()
         title_col.setSpacing(2)
-        t = QLabel("Hydration Overview")
+        t = QLabel("Overview")
         t.setObjectName("page_title")
-        self.lbl_dash_subtitle = QLabel("Stay fresh and keep your streak alive.")
+        self.lbl_dash_subtitle = QLabel("Track daily intake, streaks, and reminder schedule.")
         self.lbl_dash_subtitle.setObjectName("page_subtitle")
         title_col.addWidget(t)
         title_col.addWidget(self.lbl_dash_subtitle)
@@ -305,51 +401,58 @@ class ControlCenterWindow(QMainWindow):
 
         self.lbl_countdown = QLabel("Next Reminder: ...")
         self.lbl_countdown.setObjectName("status_pill")
-        hdr.addWidget(self.lbl_countdown)
+        hdr.addWidget(self.lbl_countdown, alignment=Qt.AlignVCenter)
         layout.addLayout(hdr)
 
-        # Hero Card: Ring + Interactive Mascot + Metrics
+        # Hero Card: Ring + Stats + Interactive Dripsy Stage
         hero = _make_card("card")
         hl = QHBoxLayout(hero)
-        hl.setContentsMargins(24, 20, 24, 20)
+        hl.setContentsMargins(24, 18, 20, 18)
         hl.setSpacing(22)
 
-        self.ring = HydrationRingWidget(size=164)
+        self.ring = HydrationRingWidget(size=152)
         hl.addWidget(self.ring)
 
         metrics_col = QVBoxLayout()
         metrics_col.setSpacing(10)
 
-        self.lbl_glasses = QLabel("0 / 8 Glasses today")
-        self.lbl_glasses.setStyleSheet("font-size: 16pt; font-weight: 800;")
-        metrics_col.addWidget(self.lbl_glasses)
+        top_meta = QHBoxLayout()
+        top_meta.setSpacing(10)
+        self.lbl_glasses = QLabel("0 / 8 glasses today")
+        self.lbl_glasses.setFont(self._tabular_font(18, QFont.DemiBold))
+        top_meta.addWidget(self.lbl_glasses)
+        self.lbl_pace = self._register_pill("Right on track", "accent")
+        top_meta.addWidget(self.lbl_pace, alignment=Qt.AlignVCenter)
+        top_meta.addStretch()
+        metrics_col.addLayout(top_meta)
 
-        self.lbl_pace = QLabel("Right on track")
-        self.lbl_pace.setObjectName("status_pill")
-        self.lbl_pace.setMaximumWidth(220)
-        metrics_col.addWidget(self.lbl_pace)
+        metrics_col.addWidget(_h_rule())
 
         stat_row = QHBoxLayout()
-        stat_row.setSpacing(24)
+        stat_row.setSpacing(28)
 
         s1 = QVBoxLayout()
-        s1.setSpacing(1)
+        s1.setSpacing(2)
+        lbl_s1 = QLabel("Active streak")
+        lbl_s1.setObjectName("metric_label")
         self.lbl_streak = QLabel("0 days")
         self.lbl_streak.setObjectName("metric_value")
-        lbl_s1 = QLabel("ACTIVE STREAK")
-        lbl_s1.setObjectName("metric_label")
-        s1.addWidget(self.lbl_streak)
+        self.lbl_streak.setFont(self._tabular_font(22, QFont.DemiBold))
         s1.addWidget(lbl_s1)
+        s1.addWidget(self.lbl_streak)
         stat_row.addLayout(s1)
 
+        stat_row.addWidget(_v_rule())
+
         s2 = QVBoxLayout()
-        s2.setSpacing(1)
+        s2.setSpacing(2)
+        lbl_s2 = QLabel("Best streak")
+        lbl_s2.setObjectName("metric_label")
         self.lbl_best_streak = QLabel("0 days")
         self.lbl_best_streak.setObjectName("metric_value")
-        lbl_s2 = QLabel("BEST STREAK")
-        lbl_s2.setObjectName("metric_label")
-        s2.addWidget(self.lbl_best_streak)
+        self.lbl_best_streak.setFont(self._tabular_font(22, QFont.DemiBold))
         s2.addWidget(lbl_s2)
+        s2.addWidget(self.lbl_best_streak)
         stat_row.addLayout(s2)
 
         stat_row.addStretch()
@@ -357,105 +460,112 @@ class ControlCenterWindow(QMainWindow):
         metrics_col.addStretch()
         hl.addLayout(metrics_col, 1)
 
-        # Live interactive mascot stage
         stage_box = _make_card("stage_card")
         stage_l = QVBoxLayout(stage_box)
-        stage_l.setContentsMargins(14, 10, 14, 10)
+        stage_l.setContentsMargins(12, 8, 12, 8)
+        stage_l.setSpacing(2)
         stage_l.setAlignment(Qt.AlignCenter)
         self.dash_mascot = DripsyStageWidget(
-            size=132,
+            size=122,
             color=self.selected_color,
             accessory=self.selected_accessory,
             hydration_ratio=0.55,
             interactive_poke=True,
         )
         stage_l.addWidget(self.dash_mascot)
-        self.lbl_mascot_caption = QLabel("Dripsy · Click to wave")
-        self.lbl_mascot_caption.setObjectName("metric_label")
+        self.lbl_mascot_caption = QLabel("Dripsy / Click to wave")
+        self.lbl_mascot_caption.setObjectName("brand_sub")
         self.lbl_mascot_caption.setAlignment(Qt.AlignCenter)
         stage_l.addWidget(self.lbl_mascot_caption)
         hl.addWidget(stage_box)
 
         layout.addWidget(hero)
 
-        # Quick Actions Card
+        # Quick Actions (compact natural widths, one primary action!)
         actions_card = _make_card("card")
-        al = QVBoxLayout(actions_card)
-        al.setContentsMargins(20, 16, 20, 16)
-        al.setSpacing(12)
+        al = QHBoxLayout(actions_card)
+        al.setContentsMargins(18, 12, 18, 12)
+        al.setSpacing(8)
 
-        at = QLabel("Quick Actions")
-        at.setObjectName("card_title")
+        at = QLabel("Quick actions")
+        at.setObjectName("field_label")
         al.addWidget(at)
-
-        btn_row = QHBoxLayout()
-        btn_row.setSpacing(10)
+        al.addSpacing(8)
 
         self.btn_drink1 = QPushButton("+1 Glass (250 ml)")
         self.btn_drink1.setProperty("class", "primary-btn")
         self.btn_drink1.setCursor(Qt.PointingHandCursor)
         self.btn_drink1.clicked.connect(lambda: self.log_drink(1))
-        btn_row.addWidget(self.btn_drink1, 2)
+        al.addWidget(self.btn_drink1)
 
         self.btn_drink2 = QPushButton("+1 Bottle (500 ml)")
-        self.btn_drink2.setProperty("class", "primary-btn")
+        self.btn_drink2.setProperty("class", "secondary-btn")
         self.btn_drink2.setCursor(Qt.PointingHandCursor)
         self.btn_drink2.clicked.connect(lambda: self.log_drink(self._bottle_glasses()))
-        btn_row.addWidget(self.btn_drink2, 2)
+        al.addWidget(self.btn_drink2)
+
+        al.addStretch()
 
         self.btn_undo = QPushButton("Undo")
         self.btn_undo.setProperty("class", "secondary-btn")
         self.btn_undo.setCursor(Qt.PointingHandCursor)
         self.btn_undo.clicked.connect(self.undo_drink)
-        btn_row.addWidget(self.btn_undo, 1)
+        al.addWidget(self.btn_undo)
 
         self.btn_snooze = QPushButton("Snooze")
         self.btn_snooze.setProperty("class", "secondary-btn")
         self.btn_snooze.setCursor(Qt.PointingHandCursor)
         self.btn_snooze.clicked.connect(self.snooze_reminder)
-        btn_row.addWidget(self.btn_snooze, 1)
+        al.addWidget(self.btn_snooze)
 
-        self.btn_pause = QPushButton("Pause Today")
+        self.btn_pause = QPushButton("Pause today")
         self.btn_pause.setProperty("class", "secondary-btn")
         self.btn_pause.setCursor(Qt.PointingHandCursor)
         self.btn_pause.clicked.connect(self.toggle_pause)
-        btn_row.addWidget(self.btn_pause, 1)
+        al.addWidget(self.btn_pause)
 
         btn_test = QPushButton("Test")
-        btn_test.setProperty("class", "secondary-btn")
+        btn_test.setProperty("class", "ghost-btn")
         btn_test.setCursor(Qt.PointingHandCursor)
         btn_test.clicked.connect(self.test_reminder)
-        btn_row.addWidget(btn_test, 1)
+        al.addWidget(btn_test)
 
-        al.addLayout(btn_row)
         layout.addWidget(actions_card)
 
-        # Bottom split: 7-day chart + Today's drink log
+        # Bottom split: Last 7 days + Today's log
         split = QHBoxLayout()
         split.setSpacing(16)
 
         chart_card = _make_card("card")
         cl = QVBoxLayout(chart_card)
         cl.setContentsMargins(20, 16, 20, 14)
-        ct = QLabel("Last 7 Days")
+        cl.setSpacing(10)
+        chart_hdr = QHBoxLayout()
+        ct = QLabel("Last 7 days")
         ct.setObjectName("card_title")
-        cl.addWidget(ct)
+        chart_hdr.addWidget(ct)
+        chart_hdr.addStretch()
+        self.lbl_chart_goal = QLabel("Goal: 8 / day")
+        self.lbl_chart_goal.setObjectName("metric_label")
+        chart_hdr.addWidget(self.lbl_chart_goal)
+        cl.addLayout(chart_hdr)
         self.dash_chart = HistoryBarChartWidget()
-        cl.addWidget(self.dash_chart)
-        split.addWidget(chart_card, 4)
+        cl.addWidget(self.dash_chart, 1)
+        split.addWidget(chart_card, 3)
 
         log_card = _make_card("card")
         ll = QVBoxLayout(log_card)
-        ll.setContentsMargins(18, 16, 18, 14)
-        lt = QLabel("Today's Log")
+        ll.setContentsMargins(20, 16, 20, 14)
+        ll.setSpacing(8)
+        lt = QLabel("Today's log")
         lt.setObjectName("card_title")
         ll.addWidget(lt)
         self.today_events_list = QListWidget()
         self.today_events_list.setObjectName("events_list")
         self.today_events_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.today_events_list.setMinimumHeight(165)
-        ll.addWidget(self.today_events_list)
-        split.addWidget(log_card, 3)
+        self.today_events_list.setMinimumHeight(178)
+        ll.addWidget(self.today_events_list, 1)
+        split.addWidget(log_card, 2)
 
         layout.addLayout(split)
         layout.addStretch()
@@ -467,107 +577,103 @@ class ControlCenterWindow(QMainWindow):
     def _create_settings_tab(self) -> QWidget:
         scroll, layout = _make_scroll_page()
 
-        t = QLabel("Schedule & Reminders")
+        t = QLabel("Schedule")
         t.setObjectName("page_title")
-        sub = QLabel("Fine-tune reminder cadence, hydration goals, quiet hours, and notification sounds.")
+        sub = QLabel("Configure reminder cadence, hydration targets, quiet hours, and sounds.")
         sub.setObjectName("page_subtitle")
         layout.addWidget(t)
         layout.addWidget(sub)
 
-        # Timing & Goals grid card
+        # Timing & Goals
         timing_card = _make_card("card")
         tg = QGridLayout(timing_card)
         tg.setContentsMargins(22, 18, 22, 18)
         tg.setHorizontalSpacing(18)
-        tg.setVerticalSpacing(12)
+        tg.setVerticalSpacing(10)
 
-        lbl_sec1 = QLabel("Timing & Hydration Targets")
+        lbl_sec1 = QLabel("Timing and targets")
         lbl_sec1.setObjectName("card_title")
         tg.addWidget(lbl_sec1, 0, 0, 1, 2)
 
-        l_int = QLabel("Reminder interval (minutes)")
+        l_int = QLabel("Reminder interval")
         l_int.setObjectName("field_label")
-        self.spin_interval = QSpinBox()
-        self.spin_interval.setRange(1, 240)
+        self.spin_interval = self._make_spinbox(1, 240, " min")
         tg.addWidget(l_int, 1, 0)
         tg.addWidget(self.spin_interval, 2, 0)
 
-        l_snz = QLabel("Snooze duration (minutes)")
+        l_snz = QLabel("Snooze duration")
         l_snz.setObjectName("field_label")
-        self.spin_snooze = QSpinBox()
-        self.spin_snooze.setRange(1, 60)
+        self.spin_snooze = self._make_spinbox(1, 60, " min")
         tg.addWidget(l_snz, 1, 1)
         tg.addWidget(self.spin_snooze, 2, 1)
 
-        l_goal = QLabel("Daily goal (glasses)")
+        l_goal = QLabel("Daily goal")
         l_goal.setObjectName("field_label")
-        self.spin_goal = QSpinBox()
-        self.spin_goal.setRange(1, 50)
+        self.spin_goal = self._make_spinbox(1, 50, " glasses")
         tg.addWidget(l_goal, 3, 0)
         tg.addWidget(self.spin_goal, 4, 0)
 
-        l_auto = QLabel("Auto-snooze popup after (seconds)")
+        l_auto = QLabel("Auto-snooze popup after")
         l_auto.setObjectName("field_label")
-        self.spin_auto_snooze = QSpinBox()
-        self.spin_auto_snooze.setRange(15, 600)
-        self.spin_auto_snooze.setSingleStep(15)
+        self.spin_auto_snooze = self._make_spinbox(15, 600, " sec", step=15)
         tg.addWidget(l_auto, 3, 1)
         tg.addWidget(self.spin_auto_snooze, 4, 1)
 
-        l_gml = QLabel("Glass volume (ml)")
+        l_gml = QLabel("Glass volume")
         l_gml.setObjectName("field_label")
-        self.spin_glass_ml = QSpinBox()
-        self.spin_glass_ml.setRange(50, 1000)
-        self.spin_glass_ml.setSingleStep(25)
+        self.spin_glass_ml = self._make_spinbox(50, 1000, " ml", step=25)
         tg.addWidget(l_gml, 5, 0)
         tg.addWidget(self.spin_glass_ml, 6, 0)
 
-        l_bml = QLabel("Bottle volume (ml)")
+        l_bml = QLabel("Bottle volume")
         l_bml.setObjectName("field_label")
-        self.spin_bottle_ml = QSpinBox()
-        self.spin_bottle_ml.setRange(100, 2000)
-        self.spin_bottle_ml.setSingleStep(50)
+        self.spin_bottle_ml = self._make_spinbox(100, 2000, " ml", step=50)
         tg.addWidget(l_bml, 5, 1)
         tg.addWidget(self.spin_bottle_ml, 6, 1)
 
         layout.addWidget(timing_card)
 
-        # Quiet hours card
+        # Quiet hours
         qh_card = _make_card("card")
         ql = QVBoxLayout(qh_card)
         ql.setContentsMargins(22, 18, 22, 18)
         ql.setSpacing(12)
 
-        q_title = QLabel("Quiet Hours")
+        q_title = QLabel("Quiet hours")
         q_title.setObjectName("card_title")
         ql.addWidget(q_title)
 
-        self.chk_quiet = QCheckBox("Pause reminders automatically during quiet hours")
+        self.chk_quiet = self._register_toggle("Pause reminders automatically during quiet hours")
         self.chk_quiet.stateChanged.connect(self.toggle_quiet_fields)
-        ql.addWidget(self.chk_quiet)
+        ql.addLayout(self._make_toggle_row(
+            "Enable quiet hours",
+            "Pause reminders automatically overnight or during focus windows.",
+            self.chk_quiet,
+        ))
 
         self.qh_container = QWidget()
         qhr = QHBoxLayout(self.qh_container)
         qhr.setContentsMargins(0, 0, 0, 0)
-        qhr.setSpacing(12)
-        qhr.addWidget(QLabel("From"))
-        self.time_quiet_start = QTimeEdit()
-        self.time_quiet_start.setDisplayFormat("HH:mm")
+        qhr.setSpacing(10)
+        lbl_from = QLabel("From")
+        lbl_from.setObjectName("field_label")
+        qhr.addWidget(lbl_from)
+        self.time_quiet_start = self._make_time_edit()
         self.time_quiet_start.timeChanged.connect(
             lambda tval: self.txt_quiet_start.setText(tval.toString("HH:mm"))
         )
         qhr.addWidget(self.time_quiet_start)
 
-        qhr.addWidget(QLabel("To"))
-        self.time_quiet_end = QTimeEdit()
-        self.time_quiet_end.setDisplayFormat("HH:mm")
+        lbl_to = QLabel("to")
+        lbl_to.setObjectName("field_label")
+        qhr.addWidget(lbl_to)
+        self.time_quiet_end = self._make_time_edit()
         self.time_quiet_end.timeChanged.connect(
             lambda tval: self.txt_quiet_end.setText(tval.toString("HH:mm"))
         )
         qhr.addWidget(self.time_quiet_end)
         qhr.addStretch()
 
-        # Hidden-compatible string fields kept synchronized with QTimeEdit (for API/test compatibility)
         self.txt_quiet_start = QLineEdit()
         self.txt_quiet_start.setVisible(False)
         self.txt_quiet_end = QLineEdit()
@@ -576,58 +682,96 @@ class ControlCenterWindow(QMainWindow):
         ql.addWidget(self.qh_container)
         layout.addWidget(qh_card)
 
-        # Notifications & System card
+        # Notifications & Startup
         sys_card = _make_card("card")
         syl = QVBoxLayout(sys_card)
         syl.setContentsMargins(22, 18, 22, 18)
-        syl.setSpacing(12)
+        syl.setSpacing(14)
 
-        st_title = QLabel("Notifications & Startup")
+        st_title = QLabel("Notifications and startup")
         st_title.setObjectName("card_title")
         syl.addWidget(st_title)
 
-        self.chk_sound = QCheckBox("Play sound when a reminder arrives")
-        syl.addWidget(self.chk_sound)
+        self.chk_sound = self._register_toggle("Play sound when a reminder arrives")
+        syl.addLayout(self._make_toggle_row(
+            "Notification sound",
+            "Play a subtle chime when a reminder fires.",
+            self.chk_sound,
+        ))
 
         snd_row = QHBoxLayout()
-        snd_row.addWidget(QLabel("Sound style:"))
-        self.combo_sound = QComboBox()
+        snd_row.setSpacing(10)
+        lbl_style = QLabel("Sound style")
+        lbl_style.setObjectName("field_label")
+        snd_row.addWidget(lbl_style)
+        self.combo_sound = self._make_combobox()
         self.combo_sound.addItem("Water Droplet", "droplet")
         self.combo_sound.addItem("Crystalline Chime", "chime")
         self.combo_sound.addItem("Gentle Chord", "gentle")
         self.combo_sound.addItem("System Default", "system")
         snd_row.addWidget(self.combo_sound)
-        btn_prev_snd = QPushButton("Preview Sound")
+        btn_prev_snd = QPushButton("Preview")
         btn_prev_snd.setProperty("class", "secondary-btn")
+        btn_prev_snd.setCursor(Qt.PointingHandCursor)
         btn_prev_snd.clicked.connect(self._preview_sound)
         snd_row.addWidget(btn_prev_snd)
         snd_row.addStretch()
         syl.addLayout(snd_row)
 
-        self.chk_startup = QCheckBox("Launch Water Buddy automatically when Windows starts")
-        syl.addWidget(self.chk_startup)
+        syl.addWidget(_h_rule())
 
-        self.chk_bubble = QCheckBox("Show speech-bubble popup alongside character reminder")
-        syl.addWidget(self.chk_bubble)
+        self.chk_startup = self._register_toggle("Launch Water Buddy automatically when Windows starts")
+        syl.addLayout(self._make_toggle_row(
+            "Start with Windows",
+            "Launch silently into the system tray on sign-in.",
+            self.chk_startup,
+        ))
+
+        syl.addWidget(_h_rule())
+
+        self.chk_bubble = self._register_toggle("Show speech-bubble popup alongside character reminder")
+        syl.addLayout(self._make_toggle_row(
+            "Speech-bubble popup",
+            "Show quick action buttons beside the companion on reminders.",
+            self.chk_bubble,
+        ))
 
         layout.addWidget(sys_card)
 
-        # Action buttons
         btn_row = QHBoxLayout()
+        btn_row.setSpacing(8)
         btn_row.addStretch()
-        btn_test = QPushButton("Test Reminder")
+        btn_test = QPushButton("Test reminder")
         btn_test.setProperty("class", "secondary-btn")
+        btn_test.setCursor(Qt.PointingHandCursor)
         btn_test.clicked.connect(self.test_reminder)
         btn_row.addWidget(btn_test)
 
-        btn_save = QPushButton("Save Schedule Settings")
+        btn_save = QPushButton("Save schedule settings")
         btn_save.setProperty("class", "primary-btn")
+        btn_save.setCursor(Qt.PointingHandCursor)
         btn_save.clicked.connect(self.save_settings)
         btn_row.addWidget(btn_save)
         layout.addLayout(btn_row)
 
         layout.addStretch()
         return scroll
+
+    def _make_toggle_row(self, title: str, description: str, toggle: ToggleSwitch) -> QHBoxLayout:
+        row = QHBoxLayout()
+        row.setSpacing(12)
+        text_col = QVBoxLayout()
+        text_col.setSpacing(2)
+        lbl_t = QLabel(title)
+        lbl_t.setStyleSheet("font-size: 13px; font-weight: 500;")
+        lbl_d = QLabel(description)
+        lbl_d.setObjectName("muted_label")
+        lbl_d.setWordWrap(True)
+        text_col.addWidget(lbl_t)
+        text_col.addWidget(lbl_d)
+        row.addLayout(text_col, 1)
+        row.addWidget(toggle, alignment=Qt.AlignVCenter)
+        return row
 
     # ------------------------------------------------------------------
     # Tab 3: Mascot Studio
@@ -642,7 +786,6 @@ class ControlCenterWindow(QMainWindow):
         layout.addWidget(t)
         layout.addWidget(sub)
 
-        # Live interactive stage
         stage_card = _make_card("stage_card")
         sl = QVBoxLayout(stage_card)
         sl.setContentsMargins(20, 18, 20, 16)
@@ -650,7 +793,7 @@ class ControlCenterWindow(QMainWindow):
 
         stage_top = QHBoxLayout()
         self.studio_mascot = DripsyStageWidget(
-            size=196,
+            size=184,
             color=self.selected_color,
             accessory=self.selected_accessory,
             hydration_ratio=0.62,
@@ -661,35 +804,35 @@ class ControlCenterWindow(QMainWindow):
         stage_top.addStretch()
         sl.addLayout(stage_top)
 
-        # State preview chips
-        chip_row = QHBoxLayout()
-        chip_row.setSpacing(6)
-        chip_row.addStretch()
-        self._state_chips: list[QPushButton] = []
-        for st_id, st_label in [
+        self.state_segmented = SegmentedControl()
+        state_items = [
             ("idle", "Idle"),
             ("happy", "Happy"),
             ("drink", "Drink"),
             ("reminder", "Reminder"),
             ("sleepy", "Sleepy"),
-            ("goal_reached", "Goal!"),
+            ("goal_reached", "Goal"),
             ("in", "Enter"),
             ("out", "Exit"),
-        ]:
-            chip = QPushButton(st_label)
-            chip.setProperty("class", "chip-btn")
-            chip.setCheckable(True)
-            chip.setChecked(st_id == "idle")
-            chip.setCursor(Qt.PointingHandCursor)
-            chip.clicked.connect(lambda _checked, sid=st_id: self._select_studio_state(sid))
-            chip_row.addWidget(chip)
+        ]
+        self._state_chips: list[QPushButton] = []
+        for st_id, st_label in state_items:
+            chip = self.state_segmented.add_item(st_label, st_id)
             self._state_chips.append(chip)
-        chip_row.addStretch()
-        sl.addLayout(chip_row)
+        self.state_segmented.currentIndexChanged.connect(
+            lambda _idx: self._select_studio_state(self.state_segmented.current_data() or "idle")
+        )
+        seg_row = QHBoxLayout()
+        seg_row.addStretch()
+        seg_row.addWidget(self.state_segmented)
+        seg_row.addStretch()
+        sl.addLayout(seg_row)
 
-        # Preview hydration water-fill slider
         fill_row = QHBoxLayout()
-        fill_row.addWidget(QLabel("Preview tummy water fill:"))
+        fill_row.setSpacing(12)
+        fill_lbl = QLabel("Preview water fill")
+        fill_lbl.setObjectName("field_label")
+        fill_row.addWidget(fill_lbl)
         self.slider_preview_fill = QSlider(Qt.Horizontal)
         self.slider_preview_fill.setRange(10, 96)
         self.slider_preview_fill.setValue(62)
@@ -701,15 +844,14 @@ class ControlCenterWindow(QMainWindow):
 
         layout.addWidget(stage_card)
 
-        # Customization controls card
         cust_card = _make_card("card")
         cl = QVBoxLayout(cust_card)
         cl.setContentsMargins(22, 18, 22, 18)
-        cl.setSpacing(14)
+        cl.setSpacing(16)
 
         row_top = QGridLayout()
         row_top.setHorizontalSpacing(18)
-        row_top.setVerticalSpacing(10)
+        row_top.setVerticalSpacing(8)
 
         ln = QLabel("Companion name")
         ln.setObjectName("field_label")
@@ -720,7 +862,7 @@ class ControlCenterWindow(QMainWindow):
 
         lm = QLabel("Overlay display mode")
         lm.setObjectName("field_label")
-        self.combo_mode = QComboBox()
+        self.combo_mode = self._make_combobox()
         self.combo_mode.addItem("Slide-in on reminder only", "slide_in_overlay")
         self.combo_mode.addItem("Always-on-top desktop pet", "desktop_pet")
         row_top.addWidget(lm, 0, 1)
@@ -728,7 +870,7 @@ class ControlCenterWindow(QMainWindow):
 
         ls = QLabel("Graphics source")
         ls.setObjectName("field_label")
-        self.combo_src = QComboBox()
+        self.combo_src = self._make_combobox()
         self.combo_src.addItem("Dripsy 2.0 (Procedural Vector Rig)", "default")
         self.combo_src.addItem("Custom AI Sprites / GIFs", "custom")
         self.combo_src.currentIndexChanged.connect(self.toggle_source_fields)
@@ -737,7 +879,7 @@ class ControlCenterWindow(QMainWindow):
 
         la = QLabel("Accessory")
         la.setObjectName("field_label")
-        self.combo_accessory = QComboBox()
+        self.combo_accessory = self._make_combobox()
         for acc_id, acc_label in character.ACCESSORIES:
             self.combo_accessory.addItem(acc_label, acc_id)
         self.combo_accessory.currentIndexChanged.connect(self._on_accessory_changed)
@@ -750,48 +892,55 @@ class ControlCenterWindow(QMainWindow):
         self.color_container = QWidget()
         col_v = QVBoxLayout(self.color_container)
         col_v.setContentsMargins(0, 0, 0, 0)
-        col_v.setSpacing(8)
+        col_v.setSpacing(10)
         lp = QLabel("Color palette")
         lp.setObjectName("field_label")
         col_v.addWidget(lp)
 
         sw_row = QHBoxLayout()
         sw_row.setSpacing(8)
-        self._swatch_buttons: list[ColorSwatchButton] = []
         for pname, pinfo in character.PALETTES.items():
-            sw = ColorSwatchButton(pinfo["hex"], f"{pname} — {pinfo['desc']}")
+            sw = ColorSwatchButton(pinfo["hex"], f"{pname} - {pinfo['desc']}")
             sw.clicked.connect(lambda _checked, hx=pinfo["hex"]: self._select_color(hx))
             sw_row.addWidget(sw)
             self._swatch_buttons.append(sw)
 
-        btn_pick = QPushButton("Custom...")
+        btn_pick = QPushButton("Custom")
         btn_pick.setProperty("class", "secondary-btn")
+        btn_pick.setCursor(Qt.PointingHandCursor)
         btn_pick.clicked.connect(self.pick_color)
         sw_row.addWidget(btn_pick)
         sw_row.addStretch()
         col_v.addLayout(sw_row)
 
-        self.chk_water_fill = QCheckBox("Show live internal hydration level inside mascot body")
+        self.chk_water_fill = self._register_toggle("Show live internal hydration level inside mascot body")
         self.chk_water_fill.toggled.connect(
             lambda checked: self.studio_mascot.set_appearance(show_water_fill=checked)
         )
-        col_v.addWidget(self.chk_water_fill)
+        col_v.addLayout(self._make_toggle_row(
+            "Internal water fill",
+            "Show today's hydration progress sloshing inside Dripsy's body.",
+            self.chk_water_fill,
+        ))
         cl.addWidget(self.color_container)
 
-        # Custom sprites path + live checklist (custom mode)
+        # Custom sprites path + semantic status grid
         self.path_container = QWidget()
         pv = QVBoxLayout(self.path_container)
         pv.setContentsMargins(0, 0, 0, 0)
-        pv.setSpacing(8)
+        pv.setSpacing(10)
         lcp = QLabel("Custom sprites directory")
         lcp.setObjectName("field_label")
         pv.addWidget(lcp)
         pr = QHBoxLayout()
+        pr.setSpacing(0)
         self.txt_sprite_path = QLineEdit()
+        self.txt_sprite_path.setProperty("class", "join-left")
         self.txt_sprite_path.textChanged.connect(lambda _t: self._refresh_sprite_checklist())
-        pr.addWidget(self.txt_sprite_path)
-        btn_browse = QPushButton("Browse...")
-        btn_browse.setProperty("class", "secondary-btn")
+        pr.addWidget(self.txt_sprite_path, 1)
+        btn_browse = QPushButton("Browse")
+        btn_browse.setProperty("class", "join-right")
+        btn_browse.setCursor(Qt.PointingHandCursor)
         btn_browse.clicked.connect(self.browse_sprite_folder)
         pr.addWidget(btn_browse)
         pv.addLayout(pr)
@@ -800,6 +949,25 @@ class ControlCenterWindow(QMainWindow):
         self.lbl_sprite_checklist.setWordWrap(True)
         self.lbl_sprite_checklist.setObjectName("muted_label")
         pv.addWidget(self.lbl_sprite_checklist)
+
+        states_grid = QGridLayout()
+        states_grid.setHorizontalSpacing(14)
+        states_grid.setVerticalSpacing(8)
+        for idx, st_key in enumerate(CORE_STATES):
+            row, col = divmod(idx, 3)
+            item_row = QHBoxLayout()
+            item_row.setSpacing(6)
+            name_lbl = QLabel(st_key)
+            name_lbl.setObjectName("mono_value")
+            pill = self._register_pill("Default", "neutral")
+            self._sprite_pills[st_key] = pill
+            item_row.addWidget(name_lbl)
+            item_row.addStretch()
+            item_row.addWidget(pill)
+            wrap = QWidget()
+            wrap.setLayout(item_row)
+            states_grid.addWidget(wrap, row, col)
+        pv.addLayout(states_grid)
         cl.addWidget(self.path_container)
 
         # Scale & slide speed
@@ -809,6 +977,7 @@ class ControlCenterWindow(QMainWindow):
         lsc = QLabel("Overlay scale")
         lsc.setObjectName("field_label")
         self.lbl_scale_val = QLabel("100%")
+        self.lbl_scale_val.setObjectName("mono_value")
         self.slider_scale = QSlider(Qt.Horizontal)
         self.slider_scale.setRange(60, 180)
         self.slider_scale.setValue(100)
@@ -824,8 +993,7 @@ class ControlCenterWindow(QMainWindow):
         sp_col = QVBoxLayout()
         lsp = QLabel("Slide transition speed")
         lsp.setObjectName("field_label")
-        self.spin_speed = QSpinBox()
-        self.spin_speed.setRange(5, 60)
+        self.spin_speed = self._make_spinbox(5, 60, " px/step")
         sp_col.addWidget(lsp)
         sp_col.addWidget(self.spin_speed)
         sc_row.addLayout(sp_col, 1)
@@ -834,19 +1002,23 @@ class ControlCenterWindow(QMainWindow):
         layout.addWidget(cust_card)
 
         btn_row = QHBoxLayout()
-        btn_export_gif = QPushButton("Export Dripsy GIFs...")
+        btn_row.setSpacing(8)
+        btn_export_gif = QPushButton("Export Dripsy GIFs")
         btn_export_gif.setProperty("class", "secondary-btn")
+        btn_export_gif.setCursor(Qt.PointingHandCursor)
         btn_export_gif.clicked.connect(self._export_gifs)
         btn_row.addWidget(btn_export_gif)
 
-        btn_reset_pos = QPushButton("Reset Position")
+        btn_reset_pos = QPushButton("Reset position")
         btn_reset_pos.setProperty("class", "secondary-btn")
+        btn_reset_pos.setCursor(Qt.PointingHandCursor)
         btn_reset_pos.clicked.connect(self._reset_position)
         btn_row.addWidget(btn_reset_pos)
         btn_row.addStretch()
 
-        btn_apply = QPushButton("Apply Mascot Settings")
+        btn_apply = QPushButton("Apply mascot settings")
         btn_apply.setProperty("class", "primary-btn")
+        btn_apply.setCursor(Qt.PointingHandCursor)
         btn_apply.clicked.connect(self.save_settings)
         btn_row.addWidget(btn_apply)
         layout.addLayout(btn_row)
@@ -862,7 +1034,8 @@ class ControlCenterWindow(QMainWindow):
 
         hdr = QHBoxLayout()
         tc = QVBoxLayout()
-        t = QLabel("History & Analytics")
+        tc.setSpacing(2)
+        t = QLabel("History")
         t.setObjectName("page_title")
         sub = QLabel("Track daily consistency, weekly averages, and goal completion.")
         sub.setObjectName("page_subtitle")
@@ -871,33 +1044,39 @@ class ControlCenterWindow(QMainWindow):
         hdr.addLayout(tc)
         hdr.addStretch()
 
+        self.range_segmented = SegmentedControl()
         self._range_btns: list[QPushButton] = []
         for days in (7, 14, 30):
-            b = QPushButton(f"{days}D")
-            b.setProperty("class", "chip-btn")
-            b.setCheckable(True)
-            b.setChecked(days == 7)
-            b.clicked.connect(lambda _c, d=days: self._set_history_range(d))
-            hdr.addWidget(b)
+            b = self.range_segmented.add_item(f"{days}D", days)
             self._range_btns.append(b)
+        self.range_segmented.currentIndexChanged.connect(
+            lambda _idx: self._set_history_range(int(self.range_segmented.current_data() or 7))
+        )
+        hdr.addWidget(self.range_segmented, alignment=Qt.AlignVCenter)
         layout.addLayout(hdr)
 
-        # Metric tiles
-        tiles = QHBoxLayout()
-        tiles.setSpacing(12)
-        self.tile_avg = self._build_metric_tile("0.0", "7-DAY AVG / DAY")
-        self.tile_rate = self._build_metric_tile("0%", "30-DAY GOAL RATE")
-        self.tile_total = self._build_metric_tile("0", "ALL-TIME GLASSES")
-        self.tile_best = self._build_metric_tile("0d", "BEST STREAK")
-        for tile, _ in (self.tile_avg, self.tile_rate, self.tile_total, self.tile_best):
-            tiles.addWidget(tile, 1)
-        layout.addLayout(tiles)
+        # Single divided KPI strip (no 4 boxed tile cards!)
+        strip = _make_card("card")
+        strip_l = QHBoxLayout(strip)
+        strip_l.setContentsMargins(0, 0, 0, 0)
+        strip_l.setSpacing(0)
 
-        # Chart card
+        self.tile_avg = self._build_strip_metric("7-day average", "0.0")
+        self.tile_rate = self._build_strip_metric("30-day goal rate", "0%")
+        self.tile_total = self._build_strip_metric("All-time glasses", "0")
+        self.tile_best = self._build_strip_metric("Best streak", "0d")
+        tiles = (self.tile_avg, self.tile_rate, self.tile_total, self.tile_best)
+        for idx, (cell, _) in enumerate(tiles):
+            strip_l.addWidget(cell, 1)
+            if idx < len(tiles) - 1:
+                strip_l.addWidget(_v_rule())
+        layout.addWidget(strip)
+
         cc = _make_card("card")
         cl = QVBoxLayout(cc)
         cl.setContentsMargins(20, 18, 20, 16)
-        self.lbl_chart_heading = QLabel("7-Day Hydration Trend")
+        cl.setSpacing(10)
+        self.lbl_chart_heading = QLabel("7-day hydration trend")
         self.lbl_chart_heading.setObjectName("card_title")
         cl.addWidget(self.lbl_chart_heading)
         self.full_chart = HistoryBarChartWidget()
@@ -905,15 +1084,17 @@ class ControlCenterWindow(QMainWindow):
         cl.addWidget(self.full_chart)
         layout.addWidget(cc)
 
-        # Actions
         ar = QHBoxLayout()
+        ar.setSpacing(8)
         ar.addStretch()
-        btn_reset = QPushButton("Reset Today")
+        btn_reset = QPushButton("Reset today")
         btn_reset.setProperty("class", "danger-btn")
+        btn_reset.setCursor(Qt.PointingHandCursor)
         btn_reset.clicked.connect(self._reset_today)
         ar.addWidget(btn_reset)
-        btn_csv = QPushButton("Export CSV...")
+        btn_csv = QPushButton("Export CSV")
         btn_csv.setProperty("class", "primary-btn")
+        btn_csv.setCursor(Qt.PointingHandCursor)
         btn_csv.clicked.connect(self._export_csv)
         ar.addWidget(btn_csv)
         layout.addLayout(ar)
@@ -921,18 +1102,19 @@ class ControlCenterWindow(QMainWindow):
         layout.addStretch()
         return scroll
 
-    def _build_metric_tile(self, val: str, label: str) -> tuple[QFrame, QLabel]:
-        card = _make_card("card")
-        vl = QVBoxLayout(card)
-        vl.setContentsMargins(16, 14, 16, 14)
-        vl.setSpacing(2)
-        lv = QLabel(val)
-        lv.setObjectName("metric_value")
+    def _build_strip_metric(self, label: str, val: str) -> tuple[QWidget, QLabel]:
+        cell = QWidget()
+        vl = QVBoxLayout(cell)
+        vl.setContentsMargins(20, 16, 20, 16)
+        vl.setSpacing(4)
         ll = QLabel(label)
         ll.setObjectName("metric_label")
-        vl.addWidget(lv)
+        lv = QLabel(val)
+        lv.setObjectName("metric_value")
+        lv.setFont(self._tabular_font(22, QFont.DemiBold))
         vl.addWidget(ll)
-        return card, lv
+        vl.addWidget(lv)
+        return cell, lv
 
     # ------------------------------------------------------------------
     # Tab 5: Diagnostics
@@ -940,67 +1122,103 @@ class ControlCenterWindow(QMainWindow):
     def _create_diagnostics_tab(self) -> QWidget:
         scroll, layout = _make_scroll_page()
 
-        t = QLabel("System Diagnostics")
+        hdr = QHBoxLayout()
+        tc = QVBoxLayout()
+        tc.setSpacing(2)
+        t = QLabel("Diagnostics")
         t.setObjectName("page_title")
         sub = QLabel("Storage locations, active runtime backend, startup status, and event logs.")
         sub.setObjectName("page_subtitle")
-        layout.addWidget(t)
-        layout.addWidget(sub)
-
-        info_card = _make_card("card")
-        il = QVBoxLayout(info_card)
-        il.setContentsMargins(20, 16, 20, 16)
-        il.setSpacing(8)
-
-        self.lbl_config_path = QLabel("Settings Location: ")
-        self.lbl_stats_path = QLabel("Stats Location: ")
-        self.lbl_log_path = QLabel("Log File: ")
-        self.lbl_startup_status = QLabel("Startup Registration: ")
-        self.lbl_runtime_info = QLabel("Runtime: ")
-        for lbl in (
-            self.lbl_config_path,
-            self.lbl_stats_path,
-            self.lbl_log_path,
-            self.lbl_startup_status,
-            self.lbl_runtime_info,
-        ):
-            lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
-            lbl.setWordWrap(True)
-            il.addWidget(lbl)
-        layout.addWidget(info_card)
-
-        btn_bar = QHBoxLayout()
-        btn_open_dir = QPushButton("Open Data Folder")
-        btn_open_dir.setProperty("class", "secondary-btn")
-        btn_open_dir.clicked.connect(lambda: _open_path_in_os(self.app.paths.config_dir))
-        btn_bar.addWidget(btn_open_dir)
-
-        btn_open_log = QPushButton("Open Log File")
-        btn_open_log.setProperty("class", "secondary-btn")
-        btn_open_log.clicked.connect(lambda: _open_path_in_os(self.app.paths.log_path))
-        btn_bar.addWidget(btn_open_log)
-
-        btn_copy = QPushButton("Copy Diagnostics")
-        btn_copy.setProperty("class", "secondary-btn")
-        btn_copy.clicked.connect(self._copy_diagnostics)
-        btn_bar.addWidget(btn_copy)
+        tc.addWidget(t)
+        tc.addWidget(sub)
+        hdr.addLayout(tc)
+        hdr.addStretch()
 
         btn_refresh = QPushButton("Refresh")
         btn_refresh.setProperty("class", "primary-btn")
+        btn_refresh.setCursor(Qt.PointingHandCursor)
         btn_refresh.clicked.connect(self.refresh_diagnostics)
-        btn_bar.addWidget(btn_refresh)
+        hdr.addWidget(btn_refresh, alignment=Qt.AlignVCenter)
+        layout.addLayout(hdr)
+
+        info_card = _make_card("card")
+        il = QVBoxLayout(info_card)
+        il.setContentsMargins(20, 14, 20, 14)
+        il.setSpacing(10)
+
+        self.lbl_config_path = self._add_kv_row(il, "Settings file")
+        il.addWidget(_h_rule())
+        self.lbl_stats_path = self._add_kv_row(il, "Stats file")
+        il.addWidget(_h_rule())
+        self.lbl_log_path = self._add_kv_row(il, "Log file")
+        il.addWidget(_h_rule())
+
+        startup_row = QHBoxLayout()
+        startup_row.setSpacing(10)
+        sk = QLabel("Startup")
+        sk.setObjectName("field_label")
+        sk.setFixedWidth(120)
+        self.pill_startup = self._register_pill("Unknown", "neutral")
+        self.lbl_startup_status = QLabel("-")
+        self.lbl_startup_status.setObjectName("muted_label")
+        self.lbl_startup_status.setWordWrap(True)
+        startup_row.addWidget(sk)
+        startup_row.addWidget(self.pill_startup)
+        startup_row.addWidget(self.lbl_startup_status, 1)
+        il.addLayout(startup_row)
+
+        il.addWidget(_h_rule())
+
+        self.lbl_runtime_info = self._add_kv_row(il, "Runtime")
+        layout.addWidget(info_card)
+
+        btn_bar = QHBoxLayout()
+        btn_bar.setSpacing(8)
+        btn_open_dir = QPushButton("Open data folder")
+        btn_open_dir.setProperty("class", "secondary-btn")
+        btn_open_dir.setCursor(Qt.PointingHandCursor)
+        btn_open_dir.clicked.connect(lambda: _open_path_in_os(self.app.paths.config_dir))
+        btn_bar.addWidget(btn_open_dir)
+
+        btn_open_log = QPushButton("Open log file")
+        btn_open_log.setProperty("class", "secondary-btn")
+        btn_open_log.setCursor(Qt.PointingHandCursor)
+        btn_open_log.clicked.connect(lambda: _open_path_in_os(self.app.paths.log_path))
+        btn_bar.addWidget(btn_open_log)
+
+        btn_copy = QPushButton("Copy diagnostics")
+        btn_copy.setProperty("class", "secondary-btn")
+        btn_copy.setCursor(Qt.PointingHandCursor)
+        btn_copy.clicked.connect(self._copy_diagnostics)
+        btn_bar.addWidget(btn_copy)
         btn_bar.addStretch()
         layout.addLayout(btn_bar)
 
-        lbl_ev = QLabel("Session Events & Log Tail")
+        lbl_ev = QLabel("Session events and log tail")
         lbl_ev.setObjectName("card_title")
         layout.addWidget(lbl_ev)
 
         self.diagnostics_browser = QTextBrowser()
-        self.diagnostics_browser.setMinimumHeight(260)
-        layout.addWidget(self.diagnostics_browser)
+        self.diagnostics_browser.setObjectName("diagnostics_log")
+        self.diagnostics_browser.setMinimumHeight(250)
+        layout.addWidget(self.diagnostics_browser, 1)
 
         return scroll
+
+    def _add_kv_row(self, parent_layout: QVBoxLayout, key_text: str) -> QLabel:
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        key_lbl = QLabel(key_text)
+        key_lbl.setObjectName("field_label")
+        key_lbl.setFixedWidth(120)
+        val_lbl = QLabel("-")
+        val_lbl.setObjectName("mono_value")
+        val_lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        val_lbl.setWordWrap(True)
+        row.addWidget(key_lbl)
+        row.addWidget(val_lbl, 1)
+        parent_layout.addLayout(row)
+        return val_lbl
 
     # ------------------------------------------------------------------
     # Data binding & actions
@@ -1036,7 +1254,6 @@ class ControlCenterWindow(QMainWindow):
         self.time_quiet_end.setTime(QTime.fromString(qend, "HH:mm"))
         self.toggle_quiet_fields()
 
-        # Mascot settings
         self.txt_char_name.setText(str(cfg.get("character_name", "Dripsy")))
         mode_idx = self.combo_mode.findData(cfg.get("overlay_mode", "slide_in_overlay"))
         if mode_idx >= 0:
@@ -1056,24 +1273,34 @@ class ControlCenterWindow(QMainWindow):
         self.spin_speed.setValue(int(cfg.get("slide_speed", 15)))
         self.toggle_source_fields()
 
-        # Apply appearance to live mascot previews
         self._sync_mascot_previews()
 
-        # Brand caption
         char_name = str(cfg.get("character_name", "Dripsy"))
-        self.lbl_brand_sub.setText(f"v{__version__} · {char_name}")
-        self.lbl_mascot_caption.setText(f"{char_name} · Click to wave")
+        self.lbl_brand_sub.setText(f"v{__version__} / {char_name}")
+        self.lbl_mascot_caption.setText(f"{char_name} / Click to wave")
 
-        # Diagnostics paths
-        self.lbl_config_path.setText(f"<b>Settings Location:</b> {self.app.paths.config_path}")
-        self.lbl_stats_path.setText(f"<b>Stats Location:</b> {self.app.paths.stats_path}")
-        self.lbl_log_path.setText(f"<b>Log File:</b> {self.app.paths.log_path}")
-        self.lbl_startup_status.setText(f"<b>Startup Registration:</b> {self.app.startup_status.message}")
+        self.lbl_config_path.setText(str(self.app.paths.config_path))
+        self.lbl_stats_path.setText(str(self.app.paths.stats_path))
+        self.lbl_log_path.setText(str(self.app.paths.log_path))
+        self._update_startup_status()
         backend = getattr(self.app, "ui_backend", "qt")
-        self.lbl_runtime_info.setText(f"<b>Active Backend:</b> {backend.upper()}  ·  <b>Python:</b> {sys.version.split()[0]}")
+        self.lbl_runtime_info.setText(f"{backend.upper()}  |  Python {sys.version.split()[0]}")
 
         self.update_dashboard()
         self._refresh_history_tab()
+
+    def _update_startup_status(self) -> None:
+        status = self.app.startup_status
+        state = getattr(status, "state", "unknown")
+        tone_map = {
+            "enabled": ("Enabled", "positive"),
+            "disabled": ("Disabled", "neutral"),
+            "unsupported": ("Unsupported", "warning"),
+            "error": ("Error", "negative"),
+        }
+        pill_text, tone = tone_map.get(state, ("Unknown", "neutral"))
+        self.pill_startup.set_status(pill_text, tone)
+        self.lbl_startup_status.setText(str(status.message))
 
     def _sync_mascot_previews(self) -> None:
         goal = max(1, int(self.app.cfg.get("daily_goal_glasses", 8)))
@@ -1101,6 +1328,7 @@ class ControlCenterWindow(QMainWindow):
 
         self.ring.set_progress(today_count, goal, glass_ml)
         self.lbl_glasses.setText(f"{today_count} / {goal} glasses today")
+        self.lbl_chart_goal.setText(f"Goal: {goal} / day")
         self.btn_drink1.setText(f"+1 Glass ({glass_ml} ml)")
         self.btn_drink2.setText(f"+1 Bottle ({bottle_ml} ml)")
         self.btn_undo.setEnabled(today_count > 0)
@@ -1111,22 +1339,21 @@ class ControlCenterWindow(QMainWindow):
         self.lbl_best_streak.setText(f"{best_streak} day{'s' if best_streak != 1 else ''}")
 
         if hasattr(self.app.reminders, "get_pace_status"):
-            pace_text, _ = self.app.reminders.get_pace_status(dt.datetime.now(), today_count, goal)
-            self.lbl_pace.setText(pace_text)
+            pace_text, pace_kind = self.app.reminders.get_pace_status(dt.datetime.now(), today_count, goal)
+            tone = {"done": "positive", "ahead": "positive", "track": "accent", "behind": "warning"}.get(pace_kind, "neutral")
+            self.lbl_pace.set_status(pace_text, tone)
 
         paused = bool(getattr(self.app, "paused_today", False))
-        if paused:
-            self.btn_pause.setText("Resume")
-        else:
-            self.btn_pause.setText("Pause Today")
+        self.btn_pause.setText("Resume" if paused else "Pause today")
+        self.btn_pause.setProperty("paused", paused)
+        self.btn_pause.style().unpolish(self.btn_pause)
+        self.btn_pause.style().polish(self.btn_pause)
 
         in_quiet = bool(self.app._in_quiet_hours()) if hasattr(self.app, "_in_quiet_hours") else False
         self.btn_snooze.setEnabled(not paused and not in_quiet)
 
-        # Update 7-day mini chart
         self.dash_chart.set_data(self._history(7), goal)
 
-        # Update today's drink timeline
         self.today_events_list.clear()
         st = self._stats()
         events = st.get_today_events() if st is not None and hasattr(st, "get_today_events") else []
@@ -1137,9 +1364,8 @@ class ControlCenterWindow(QMainWindow):
                 ts = ev.get("time", "--:--")
                 lbl = ev.get("label", "water")
                 amt = int(ev.get("amount", 1))
-                self.today_events_list.addItem(f"{ts}  +{amt} ({amt * glass_ml} ml) · {lbl}")
+                self.today_events_list.addItem(f"{ts}   +{amt} ({amt * glass_ml} ml)   {lbl}")
 
-        # Sync mascot internal water fill
         self.dash_mascot.set_appearance(hydration_ratio=min(1.0, today_count / float(goal)))
         self.sidebar_mascot.set_appearance(hydration_ratio=min(1.0, today_count / float(goal)))
         self.update_countdown()
@@ -1195,8 +1421,7 @@ class ControlCenterWindow(QMainWindow):
             self._refresh_sprite_checklist()
 
     def _select_studio_state(self, state_id: str) -> None:
-        for chip in self._state_chips:
-            chip.setChecked(chip.text().lower().replace("!", "") == state_id.replace("_reached", "") or (state_id == "in" and chip.text() == "Enter") or (state_id == "out" and chip.text() == "Exit"))
+        self.state_segmented.set_current_data(state_id)
         self.studio_mascot.set_state(state_id)
 
     def _on_accessory_changed(self) -> None:
@@ -1227,18 +1452,23 @@ class ControlCenterWindow(QMainWindow):
         report = inspect_custom_sprites(self.txt_sprite_path.text().strip())
         if not report.exists:
             self.lbl_sprite_checklist.setText(
-                f"Folder not found: {report.directory}\nAll states will seamlessly fall back to Dripsy 2.0."
+                f"Folder not found: {report.directory}. All states fall back to Dripsy 2.0."
             )
+            for pill in self._sprite_pills.values():
+                pill.set_status("Fallback", "warning")
             return
-        lines: list[str] = []
+
+        self.lbl_sprite_checklist.setText("Sprite state status for selected directory:")
         for st in CORE_STATES:
             rep = report.states.get(st)
+            pill = self._sprite_pills.get(st)
+            if pill is None:
+                continue
             if rep and not rep.fallback_used:
-                extra = f" (skipped {len(rep.invalid_files)} bad)" if rep.invalid_files else ""
-                lines.append(f"[OK] {st}: {rep.frame_count} frame(s){extra}")
+                suffix = f", {len(rep.invalid_files)} skipped" if rep.invalid_files else ""
+                pill.set_status(f"{rep.frame_count} frame(s){suffix}", "positive")
             else:
-                lines.append(f"[FALLBACK] {st}: will use Dripsy 2.0")
-        self.lbl_sprite_checklist.setText("  |  ".join(lines[:3]) + "\n" + "  |  ".join(lines[3:]))
+                pill.set_status("Fallback", "neutral")
 
     def _preview_sound(self) -> None:
         style = self.combo_sound.currentData() or "droplet"
@@ -1283,14 +1513,13 @@ class ControlCenterWindow(QMainWindow):
 
     def _set_history_range(self, days: int) -> None:
         self._history_days = days
-        for b in self._range_btns:
-            b.setChecked(b.text() == f"{days}D")
+        self.range_segmented.set_current_data(days)
         self._refresh_history_tab()
 
     def _refresh_history_tab(self) -> None:
         goal = max(1, int(self.app.cfg.get("daily_goal_glasses", 8)))
         hist = self._history(self._history_days)
-        self.lbl_chart_heading.setText(f"{self._history_days}-Day Hydration Trend")
+        self.lbl_chart_heading.setText(f"{self._history_days}-day hydration trend")
         self.full_chart.set_data(hist, goal)
 
         st = self._stats()
@@ -1373,13 +1602,14 @@ class ControlCenterWindow(QMainWindow):
         self._dispatch(_apply)
 
     def refresh_diagnostics(self) -> None:
-        self.lbl_startup_status.setText(f"<b>Startup Registration:</b> {self.app.startup_status.message}")
+        self._update_startup_status()
         self.diagnostics_browser.clear()
 
         cfg_store = getattr(self.app, "config_store", None)
         if cfg_store and getattr(cfg_store, "last_recovery_message", None):
+            msg = html.escape(str(cfg_store.last_recovery_message), quote=True)
             self.diagnostics_browser.append(
-                f"<span style='color:{self.pal.warning};'>[RECOVERY]</span> {cfg_store.last_recovery_message}"
+                f"<span style='color:{self.pal.warning};'>[RECOVERY]</span> {msg}"
             )
 
         events = self.app.diagnostics.recent_events()
@@ -1388,28 +1618,32 @@ class ControlCenterWindow(QMainWindow):
         else:
             for ev in events:
                 col = self.pal.danger if ev.level == "error" else self.pal.warning
-                ts = getattr(ev, "timestamp", "")
+                ts = html.escape(str(getattr(ev, "timestamp", "")), quote=True)
                 prefix = f"{ts} " if ts else ""
+                level = html.escape(str(ev.level).upper(), quote=True)
+                message = html.escape(str(ev.message), quote=True)
                 self.diagnostics_browser.append(
-                    f"<span style='color:{col};'>{prefix}[{ev.level.upper()}]</span> {ev.message}"
+                    f"<span style='color:{col};'>{prefix}[{level}]</span> {message}"
                 )
 
         if hasattr(self.app.diagnostics, "read_log_tail"):
             tail = self.app.diagnostics.read_log_tail(40)
             if tail:
-                self.diagnostics_browser.append("\n--- Log File Tail ---")
+                self.diagnostics_browser.append("")
+                self.diagnostics_browser.append("--- Log File Tail ---")
                 for line in tail:
-                    self.diagnostics_browser.append(line)
+                    self.diagnostics_browser.append(html.escape(line, quote=True))
         else:
             log_path = Path(self.app.paths.log_path)
             if log_path.exists():
-                self.diagnostics_browser.append("\n--- Log File Tail ---")
+                self.diagnostics_browser.append("")
+                self.diagnostics_browser.append("--- Log File Tail ---")
                 try:
                     lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()[-20:]
                     for line in lines:
-                        self.diagnostics_browser.append(line)
+                        self.diagnostics_browser.append(html.escape(line, quote=True))
                 except OSError as exc:
-                    self.diagnostics_browser.append(f"Could not read log file: {exc}")
+                    self.diagnostics_browser.append(html.escape(f"Could not read log file: {exc}", quote=True))
 
     def _copy_diagnostics(self) -> None:
         lines = [
@@ -1440,7 +1674,6 @@ class ControlCenterWindow(QMainWindow):
         self.close()
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        # Keep WaterBuddy running quietly in the system tray when the window is closed
         if not self._allow_close and getattr(self.app, "tray_available", False):
             event.ignore()
             self.hide()

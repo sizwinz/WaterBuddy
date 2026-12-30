@@ -1,4 +1,4 @@
-# Water Buddy v2.0.1
+# Water Buddy v2.1.0
 
 A redesigned, robust desktop hydration companion starring **Dripsy 2.0**: a custom procedural animated mascot with true 32-bit transparency, squash-and-stretch physics, live internal water fill, swappable accessories, and a modern 5-tab PySide6 Control Center.
 
@@ -42,7 +42,7 @@ A redesigned, robust desktop hydration companion starring **Dripsy 2.0**: a cust
       <sub><strong>Mascot Studio (Dark)</strong>: state preview chips, tummy fill &amp; palettes</sub>
     </td>
     <td align="center" width="50%">
-      <img src="assets/screenshots/mascot_studio_light.jpg" width="100%" alt="Mascot Studio (Light Mode)" /><br />
+      <img src="assets/screenshots/mascot_studio_light.png" width="100%" alt="Mascot Studio (Light Mode)" /><br />
       <sub><strong>Mascot Studio (Light)</strong>: live accessory &amp; scale customization</sub>
     </td>
   </tr>
@@ -52,7 +52,7 @@ A redesigned, robust desktop hydration companion starring **Dripsy 2.0**: a cust
       <sub><strong>Schedule &amp; Reminders (Dark)</strong>: cadence, goals, quiet hours &amp; sounds</sub>
     </td>
     <td align="center" width="50%">
-      <img src="assets/screenshots/schedule_light.jpg" width="100%" alt="Schedule and Reminders (Light Mode)" /><br />
+      <img src="assets/screenshots/schedule_light.png" width="100%" alt="Schedule and Reminders (Light Mode)" /><br />
       <sub><strong>Schedule &amp; Reminders (Light)</strong>: sound picker &amp; startup integration</sub>
     </td>
   </tr>
@@ -74,6 +74,21 @@ A redesigned, robust desktop hydration companion starring **Dripsy 2.0**: a cust
 </p>
 
 ---
+
+## What's New in v2.1.0
+
+- **Neutral Dark & Light UI Redesign**:
+  - Replaced heavy navy-slate dark (`#0B1020`/`#162036`) and icy light (`#F2F6FB`) surfaces with true-neutral near-black (`#0C0C0D`/`#141416`) and neutral paper light (`#F6F6F7`/`#FFFFFF`), zero gradients, and auto contrast-adjusted dynamic mascot accents.
+  - Switched to offline system font resolution (`Segoe UI Variable Text` / `Inter` / `Aptos` / `Segoe UI`, and `Cascadia Mono` / `Consolas` strictly for paths, sprite keys, and logs) with OpenType tabular figures.
+  - Replaced blocky unchecked checkboxes with animated `ToggleSwitch` controls, added DPI-independent vector chevrons to `QSpinBox`, `QTimeEdit`, and `QComboBox`, replaced floating oval chips with `SegmentedControl` tracks, and added `NavButton` outline vector icons.
+  - Refined `Overview` with a compact single-primary Quick Actions bar, thin `9px` flat progress ring, clean hairline drink log rows, flat square-cornered `HistoryBarChartWidget` with integer Y ticks and dashed goal line, theme-aware `ColorSwatchButton` selection rings, and semantic `StatusPill` badges for pace, startup status, and custom sprite checks.
+  - Aligned `QtReminderPopup`, Tkinter `ReminderPopup`, and legacy `SettingsWindow` with the new neutral design system (documented in [`DESIGN.md`](DESIGN.md)).
+- **Hardening & Fixes**:
+  - Escaped untrusted event and log text in `Diagnostics` (`QTextBrowser`) before rendering.
+  - Added strict string-boolean parsing (`_parse_bool`) in `ConfigStore`.
+  - Normalized log handler deduplication paths on Windows in `Diagnostics`.
+  - Replaced direct `quit_app()` inside signal handlers with a `_shutdown_requested` flag checked in the heartbeat loop.
+  - Fixed `pystray` fallback left-click activation by setting `default=True` on the `Settings` `MenuItem` instead of the ignored `action=` keyword.
 
 ## What's New in v2.0.1
 
@@ -119,7 +134,7 @@ A redesigned, robust desktop hydration companion starring **Dripsy 2.0**: a cust
 ## Installation & Quick Start
 
 ### Standalone Windows Executable
-Download `WaterBuddy-v2.0.1-win64.exe` from the [GitHub Releases](https://github.com/sizwinz/WaterBuddy/releases) page and launch it directly (no Python installation required).
+Download `WaterBuddy-v2.1.0-win64.exe` from the [GitHub Releases](https://github.com/sizwinz/WaterBuddy/releases) page and launch it directly (no Python installation required).
 
 ### Run from Source
 
@@ -175,8 +190,9 @@ WaterBuddy/
 ├── main.py                         # CLI launcher & asset exporter
 ├── requirements.txt                # Pillow, pystray, PySide6
 ├── config.example.json             # Complete v2.0 configuration schema
+├── DESIGN.md                       # v2.1 neutral dark/light design tokens & specs
 ├── water_buddy/
-│   ├── __init__.py                 # Package version (2.0.1)
+│   ├── __init__.py                 # Package version (2.1.0)
 │   ├── main.py                     # Unified Qt-first / Tk-fallback orchestrator
 │   ├── graphics/
 │   │   ├── character.py            # Dripsy 2.0 procedural rig, tray icon & GIF exporter

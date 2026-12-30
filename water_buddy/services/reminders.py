@@ -13,12 +13,12 @@ _HYDRATE_MESSAGES: tuple[str, ...] = (
     "Small sips add up to big energy.",
     "Water break with {name}!",
     "Keep that clear focus flowing.",
-    "Refill check — grab a cool sip!",
+    "Refill check: grab a cool sip!",
 )
 
 _GOAL_DONE_MESSAGES: tuple[str, ...] = (
     "Daily goal crushed! Keep sipping lightly.",
-    "Amazing hydration today — bonus sip?",
+    "Amazing hydration today. Bonus sip?",
     "{name} is proud! You hit your goal.",
 )
 
